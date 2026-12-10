@@ -6669,7 +6669,8 @@ FruitsX.refreshPick=function(){const e=$("fr-pick");if(e)e.innerHTML=this.picker
 window.SnakeM=SnakeM;window.ChessX=ChessX;window.FruitsX=FruitsX;
 })();
 </script>
-<script id="bilhar-js">/* ===== LITE-GAMES · Bilhar ===== */
+<script id="bilhar-js">
+/* ===== LITE-GAMES · Bilhar ===== */
 /* ===== LITE-GAMES · Bilhar — motor de física + regras de 8-ball + IA da Casa =====
    Usado em DOIS sítios com o mesmo código: no servidor (Edge Function "bilhar", que é quem decide) e no
    browser (só para animar a tacada). Unidades: metros, segundos. Mesa 2,54 × 1,27 m, bola Ø 57,15 mm. */
@@ -7071,7 +7072,7 @@ function loadThree(){
   return threeP;
 }
 async function callFn(body){
-  const r=await sb().functions.invoke("bilhar",{body});
+  const r=await Promise.race([sb().functions.invoke("bilhar",{body}),new Promise((_,rej)=>setTimeout(()=>rej(new Error("A ligação demorou demasiado. A tentar de novo…")),25000))]);
   if(r.error){
     let m=r.error.message;
     try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(e){}
@@ -7556,13 +7557,18 @@ function applyFrame(fr,dtOk){
 }
 function playFrames(rp){
   return new Promise(res=>{
+    try{
+      const fr=rp.frames;let last=-1;
+      for(let i=fr.length-2;i>0&&last<0;i--){let mv=0;for(let j=0;j<16;j++){const p=fr[i][j],q=fr[i+1][j];const d=Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1]);if(d>mv)mv=d}if(mv>0.0008)last=Math.min(fr.length-1,i+2)}
+      if(last>0&&last<fr.length-1)rp={frames:fr.slice(0,last).concat([fr[fr.length-1]]),events:rp.events};
+    }catch(e){}
     G.anim={rp,t0:performance.now(),ev:0,res};
     G.aimLine.visible=G.tgtLine.visible=G.cueLine.visible=G.ghost.visible=false;
   });
 }
 function stepAnim(now){
   const a=G.anim;if(!a)return;
-  const el=(now-a.t0)/1000,fd=0.016,fr=a.rp.frames,fi=el/fd,i=Math.floor(fi);
+  const el=(now-a.t0)/1000*1.7,fd=0.016,fr=a.rp.frames,fi=el/fd,i=Math.floor(fi);
   while(a.ev<a.rp.events.length&&a.rp.events[a.ev][0]/1000<=el){const e=a.rp.events[a.ev++];if(e[1]==="b")Snd.ball(e[2]);else if(e[1]==="r")Snd.rail(e[2]);else Snd.pocket()}
   if(i>=fr.length-1){applyFrame(fr[fr.length-1]);G.anim=null;a.res();return}
   const f0=fr[i],f1=fr[i+1],k=fi-i,mix=f0.map((p,j)=>[p[0]+(f1[j][0]-p[0])*k,p[1]+(f1[j][1]-p[1])*k,f1[j][2]]);
@@ -7579,8 +7585,8 @@ function strike(params,power){
 function stepStrike(now){
   const s=G.strike;if(!s)return;
   const el=now-s.t0,pull=0.025+s.power/100*0.17;
-  if(el<260){placeCueStick(pull*(0.4+0.6*(el/260)))}
-  else if(el<390){const k=(el-260)/130;placeCueStick(pull*(1-k)*(1-k)-0.012*k)}
+  if(el<170){placeCueStick(pull*(0.4+0.6*(el/170)))}
+  else if(el<250){const k=(el-170)/80;placeCueStick(pull*(1-k)*(1-k)-0.012*k)}
   else{G.strike=null;Snd.cue(s.power/100);G.cue.visible=false;s.res()}
 }
 
@@ -7670,7 +7676,7 @@ async function shoot(){
   if(err){flash(err,"");return}
   G.busy=true;hud();
   const antes=G.st,rp=E.replay(antes,p);
-  const pr=X.callFn({action:"shot",id:G.g.id,seq:G.seq,params:p}).then(r=>({r}),e=>({e}));
+  const pr=X.callFn({action:"shot",id:G.g.id,seq:G.seq,params:p}).then(r=>{if(G&&G.g.modo==="casa"&&r&&r.state&&!r.state.over&&r.state.turn===2)G.botPre=X.callFn({action:"bot",id:G.g.id}).catch(()=>null);return{r}},e=>({e}));
   await strike(p);
   setBallsStart(antes,p);
   await playFrames(rp);
@@ -7691,7 +7697,7 @@ async function consume(res){
   const nick=G.me===1?G.g.p2_nick:G.g.p1_nick;
   if(shots.length){setState(shots[0].depois);report(shots[0].info,true,nick);G.seq++;}
   for(let k=1;k<shots.length;k++){
-    await sleep(900);
+    await sleep(250);
     const s=shots[k];setState(s.antes);hud();
     await strike(s.params);setBallsStart(s.antes,s.params);await playFrames(E.replay(s.antes,s.params));
     setState(s.depois);report(s.info,false,"A Casa");G.seq++;
@@ -7704,27 +7710,41 @@ async function consume(res){
   else if(myTurn()&&G.st.bih)autoPlace(),updateAim();
 }
 async function botTurn(){
-  if(G.busy||G.over)return;
+  if(!G||G.busy||G.over)return;
   G.busy=true;hud();
-  await sleep(900);
-  try{const res=await X.callFn({action:"bot",id:G.g.id});
+  let res=null;const pre=G.botPre;G.botPre=null;
+  if(pre){try{res=await pre}catch(e){res=null}}
+  if(!res){
+    await sleep(150);
+    for(let k=0;k<4&&!res;k++){
+      if(!G||G.over)return;
+      try{res=await X.callFn({action:"bot",id:G.g.id})}
+      catch(e){
+        try{const g=await rpc("bilhar_estado",{p_id:G.g.id});if(g.estado!=="ativa"){G.busy=false;return pollGame()}if(g.seq>G.seq){G.busy=false;return pollGame()}}catch(_){}
+        await sleep(500*(k+1));
+      }
+    }
+  }
+  if(!G)return;
+  if(!res){G.busy=false;hud();toast("Ligação lenta — a tentar de novo…","⚠️");setTimeout(()=>{if(G&&!G.over&&!G.busy&&G.g.modo==="casa"&&G.st.turn===2)botTurn()},2000);return}
+  try{
     const shots=res.shots||[];
-    const nick="A Casa";
     for(let k=0;k<shots.length;k++){
       const s=shots[k];setState(s.antes);hud();
       await strike(s.params);setBallsStart(s.antes,s.params);await playFrames(E.replay(s.antes,s.params));
-      setState(s.depois);report(s.info,false,nick);G.seq++;
-      if(k<shots.length-1)await sleep(700);
+      setState(s.depois);report(s.info,false,"A Casa");G.seq++;
+      if(k<shots.length-1)await sleep(250);
     }
-    if(res.game){G.g=res.game;G.seq=res.game.seq}
+    if(res.game){G.g=res.game;G.seq=res.game.seq;G.lastMov=res.game.ultimo_mov}
     G.busy=false;
     if(res.state&&res.state.over){G.over=true;await X.refreshWallet();hud();return showEnd(res.game||await rpc("bilhar_estado",{p_id:G.g.id}))}
     hud();
     if(G.st.turn===2)botTurn();else if(G.st.bih){autoPlace();updateAim()}
-  }catch(e){G.busy=false;toast(e.message,"⚠️");hud()}
+  }catch(e){G.busy=false;hud();toast(e.message,"⚠️")}
 }
 async function pollGame(){
   if(!G||G.busy||G.anim||G.over)return;
+  if(G.g.modo==="casa"&&G.st.turn===2){botTurn();return}
   let g;try{g=await rpc("bilhar_estado",{p_id:G.g.id})}catch(e){return}
   if(!G||G.busy||G.anim)return;
   G.srvOff=g.agora?Date.parse(g.agora)-Date.now():G.srvOff;G.lastMov=g.ultimo_mov;
@@ -7777,6 +7797,7 @@ X.css=css;X._dbg=()=>G;
     Arena.ICO.bilhar='<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.4"/><path d="M12 6.5v.01"/>';
   }catch(e){console.error("Bilhar wiring",e)}
 })();
+
 </script>
 
 <script id="ln-confirm-js">
@@ -9806,8 +9827,8 @@ const av=(p,n,c)=>p?`<img class="${c||'lh-av'}" src="${esc(pub(p))}" alt="">`:`<
 const cached=async(k,ttl,fn)=>{try{const r=JSON.parse(localStorage.getItem('lhc_'+k)||'null');if(r&&Date.now()-r.t<ttl)return r.v}catch(e){}const v=await fn();try{localStorage.setItem('lhc_'+k,JSON.stringify({t:Date.now(),v}))}catch(e){}return v};
 const au=new Audio();au.preload='none';
 const css=`
-body.lh-open #lns-fab,body.lh-open [id^="lns-"]{display:none!important}
-#lh-root{position:fixed;inset:0;z-index:9300;display:flex;flex-direction:column;overflow:hidden;font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);--a:#3db8ff;-webkit-font-smoothing:antialiased}
+body.lh-open #lns-fab,body.lh-open [id^="lns-"],body.lh-open #lcs-root,body.lh-open #vt-root{display:none!important}
+#lh-root{position:fixed;inset:0;z-index:100500;display:flex;flex-direction:column;overflow:hidden;font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);--a:#3db8ff;-webkit-font-smoothing:antialiased}
 #lh-root[data-th=dark]{--t:#eef4fb;--m:#8fa3b8;--s1:rgba(255,255,255,.04);--s2:rgba(255,255,255,.08);--s3:rgba(255,255,255,.14);--l:rgba(255,255,255,.09);--g:rgba(12,22,38,.72);--on:#04121f;background:radial-gradient(90% 60% at 20% 0,#0d2a4a 0,transparent 70%),radial-gradient(70% 50% at 100% 100%,#0a2038 0,transparent 70%),#060a11}
 #lh-root[data-th=light]{--t:#0a2540;--m:#4a6685;--s1:rgba(255,255,255,.35);--s2:rgba(255,255,255,.55);--s3:rgba(255,255,255,.8);--l:rgba(255,255,255,.75);--g:rgba(255,255,255,.55);--on:#fff;background:linear-gradient(150deg,#d6ecff,#a9d4f7 50%,#cfe8ff)}
 #lh-root *{box-sizing:border-box}#lh-root button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -9858,7 +9879,7 @@ body.lh-open #lns-fab,body.lh-open [id^="lns-"]{display:none!important}
 .lh-np{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;transform:translateY(102%);visibility:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),visibility 0s .35s;background:inherit;background-color:#060a11}
 #lh-root[data-th=light] .lh-np{background-color:#cfe8ff}.lh-np.on{transform:none;visibility:visible;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .np-top{flex:none;height:62px;display:flex;align-items:center;gap:10px;padding:0 14px}.np-top .tt{flex:1;text-align:center;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--m)}
-.np-sc{flex:1;min-height:0;overflow-y:auto;padding:4px 22px 28px}.np-grid{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:40px;align-items:start}
+.np-sc{flex:1;min-height:0;overflow-y:auto;padding:4px 22px 28px}.np-grid{max-width:460px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 @media(max-width:820px){.np-grid{grid-template-columns:1fr;gap:18px}.np-sc{padding:0 16px 24px}}
 .seg{display:inline-flex;padding:3px;border-radius:99px;background:var(--s2);margin:0 auto 14px}.seg button{padding:7px 18px;border-radius:99px;font-size:13px;font-weight:600;color:var(--m);display:flex;gap:6px;align-items:center}.seg button.on{background:var(--t);color:var(--on)}.seg button:disabled{opacity:.35;cursor:default}
 .np-media{display:flex;flex-direction:column;align-items:center}
@@ -9878,7 +9899,27 @@ body.lh-open #lns-fab,body.lh-open [id^="lns-"]{display:none!important}
 .np-lyr{background:var(--s1);border:1px solid var(--l);border-radius:20px;padding:20px;min-height:300px}.np-lyr h3{margin:0 0 12px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--m);font-weight:600}
 .lh-lyr{max-height:58vh;overflow-y:auto;font-size:19px;line-height:1.9;padding-right:6px}.lh-lyr p{margin:0;color:var(--m);transition:.3s}.lh-lyr p.on{color:var(--t);font-size:23px;font-weight:600}.lh-lyr p.st{color:var(--t)}
 @media(max-width:820px){.lh-lyr{max-height:none;font-size:17px}}
-`;
+
+.lh-deck{width:min(250px,62vw)}
+.lh-pic{position:absolute;inset:0;border-radius:50%;background:#123b63 center/cover no-repeat;box-shadow:0 18px 44px -14px #000,0 0 0 5px #15151a,0 0 40px -10px var(--a);animation:lhspin 9s linear infinite;animation-play-state:paused}
+.lh-np.play .lh-pic{animation-play-state:running}
+.lh-gl{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle,transparent 0 31%,#0000001c 31.5% 32.5%,transparent 33% 62%,#0000001a 62.5% 63.5%,transparent 64%),conic-gradient(from 20deg,#fff0,#fff3 12%,#fff0 25%,#fff0 50%,#fff2 62%,#fff0 75%)}
+.lh-hole{left:46.5%!important;top:46.5%!important;width:7%!important;height:7%!important;background:#07090d!important;border:2px solid #ffffff30;z-index:3}
+.np-lyr{position:absolute;inset:62px 0 0 0;z-index:6;background:#060a11f4;backdrop-filter:blur(22px);padding:8px 22px 28px;display:none;flex-direction:column;border:0;border-radius:0;min-height:0}
+#lh-root[data-th=light] .np-lyr{background:#d4eaffF4}.lh-np.lyr .np-lyr{display:flex}
+.lyr-h{display:flex;align-items:center;justify-content:space-between;max-width:760px;margin:0 auto 6px;width:100%}.lyr-h h3{margin:0}
+.np-lyr .lh-lyr{max-width:760px;margin:0 auto;width:100%;flex:1;max-height:none;text-align:center;font-size:24px;line-height:2}.np-lyr .lh-lyr p.on{font-size:30px}
+.pl-hd{text-align:center;margin:14px auto 24px;max-width:640px}.pl-hd h1{margin:0 0 8px;font-size:32px;letter-spacing:-.02em;font-weight:700}.pl-hd p{color:var(--m);margin:0}
+.pl-bill{display:inline-flex;padding:4px;border-radius:99px;background:var(--s2);margin-top:20px}.pl-bill button{padding:9px 18px;border-radius:99px;font-size:13px;font-weight:600;color:var(--m)}.pl-bill button.on{background:var(--t);color:var(--on)}.pl-bill i{font-style:normal;font-size:10px;margin-left:6px;color:#3ddc97;font-weight:800}.pl-bill button.on i{color:#0a8f55}
+.pl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;align-items:stretch;margin-top:8px}
+.pl-card{position:relative;background:var(--s1);border:1px solid var(--l);border-radius:22px;padding:28px 22px 22px;display:flex;flex-direction:column;gap:14px}.pl-card.hot{border-color:var(--a);background:linear-gradient(180deg,#3db8ff1f,var(--s1));box-shadow:0 26px 60px -32px var(--a)}.pl-card.cur{box-shadow:0 0 0 2px #3ddc97 inset}
+.pl-tag{position:absolute;top:-12px;left:22px;background:var(--a);color:#021320;font-size:11px;font-weight:800;padding:5px 13px;border-radius:99px;letter-spacing:.05em}.pl-tag.ok{background:#3ddc97}
+.pl-card h3{margin:0;font-size:19px;font-weight:700}.pl-price{font-size:40px;font-weight:300;letter-spacing:-.02em;line-height:1}.pl-price small{font-size:13px;color:var(--m);letter-spacing:0}.pl-old{font-size:12px;color:var(--m);min-height:16px}.pl-old s{opacity:.8}
+.pl-card ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px;flex:1}.pl-card li{display:flex;gap:10px;font-size:14px;align-items:flex-start}.pl-card li svg{flex:none;margin-top:2px;color:#3ddc97}.pl-card li.no{color:var(--m);opacity:.55}.pl-card li.no svg{color:var(--m)}
+.pl-card .lh-btn{width:100%;padding:14px;font-size:15px}
+.pl-cmp{width:100%;border-collapse:collapse;margin-top:30px;font-size:14px;background:var(--s1);border-radius:16px;overflow:hidden}.pl-cmp th,.pl-cmp td{padding:13px 12px;border-bottom:1px solid var(--l);text-align:center}.pl-cmp th:first-child,.pl-cmp td:first-child{text-align:left;color:var(--m)}.pl-cmp th{font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.pl-pay{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:26px 0 6px}.pl-pay span{padding:8px 16px;border-radius:99px;background:var(--s2);font-size:12px;font-weight:700}
+.pl-note{text-align:center;color:var(--m);font-size:12px;margin-top:10px}`;
 function mount(){let r=$('lh-root');if(r)r.remove();if(!$('lh-css')){const s=document.createElement('style');s.id='lh-css';s.textContent=css;document.head.appendChild(s)}r=document.createElement('div');r.id='lh-root';r.dataset.th=S.theme;document.body.appendChild(r);document.body.style.overflow='hidden';return r}
 async function open(){mount();document.body.classList.add('lh-open');shell();await refresh();await loadPls();paintSide();view('home');loadList(true);setInterval(hb,60000);hb()}
 function close(){const r=$('lh-root');if(r)r.remove();document.body.classList.remove('lh-open');document.body.style.overflow='';au.pause();if(yt&&yt.pauseVideo)yt.pauseVideo();yt=null;S.ytp=false;S.cur=null;S.eng='a'}
@@ -9889,7 +9930,7 @@ function shell(){
 $('lh-root').innerHTML=`<div class="lh-top"><button class="lh-ib" onclick="LiteHigh.side(true)" aria-label="menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span class="lh-logo">LITE<b>HIGH</b></span><div class="lh-ts" id="lh-ts"><svg class="si" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="lh-sq" type="text" autocomplete="off" enterkeyhint="search" oninput="LiteHigh.typing(this.value)" onkeydown="if(event.key==='Enter')LiteHigh.find(this.value,true)"><button class="cl" onclick="LiteHigh.clearQ()" aria-label="clear">${I('x',16)}</button></div><button class="lh-ib" onclick="LiteHigh.me()" aria-label="account">${I('user')}</button></div>
 <div class="lh-body"><div class="lh-main" id="lh-main"><div class="lh-w" id="lh-w"></div></div><div class="lh-dock" id="lh-dock"></div>
 <div class="lh-scrim" id="lh-scrim" onclick="LiteHigh.side(false)"></div><aside class="lh-side" id="lh-side"></aside>
-<div class="lh-np" id="lh-np"><div class="np-top"><button class="lh-ib" onclick="LiteHigh.np(false)" aria-label="close"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button><span class="tt" id="np-tt"></span><span style="width:40px"></span></div><div class="np-sc"><div class="np-grid"><section class="np-media"><div class="seg" id="np-seg"></div><div class="np-stage" id="np-stage"><div class="lh-deck" id="np-disc"></div><div class="np-video" id="lh-vw"><div id="lh-ytp"></div><div class="sh" onclick="LiteHigh.toggle()"></div><button class="np-fs" onclick="LiteHigh.fs()" aria-label="fullscreen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="np-info" id="np-info"></div></section><section class="np-lyr"><h3 id="np-lh"></h3><div class="lh-lyr" id="np-lb"></div></section></div></div></div></div>`;
+<div class="lh-np" id="lh-np"><div class="np-top"><button class="lh-ib" onclick="LiteHigh.np(false)" aria-label="close"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button><span class="tt" id="np-tt"></span><span style="width:40px"></span></div><div class="np-sc"><div class="np-grid"><section class="np-media"><div class="seg" id="np-seg"></div><div class="np-stage" id="np-stage"><div class="lh-deck" id="np-disc"></div><div class="np-video" id="lh-vw"><div id="lh-ytp"></div><div class="sh" onclick="LiteHigh.toggle()"></div><button class="np-fs" onclick="LiteHigh.fs()" aria-label="fullscreen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div></div><div class="np-info" id="np-info"></div></section></div></div><section class="np-lyr" id="np-lyr"><div class="lyr-h"><h3 id="np-lh"></h3><button class="lh-ib" onclick="LiteHigh.lyr(false)" aria-label="close"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="lh-lyr" id="np-lb"></div></section></div></div>`;
 const q=$('lh-sq');q.value=S.q||'';$('lh-ts').classList.toggle('has',!!S.q)}
 function paintSide(){const art=isArt(),inf=S.cfg.infra||{};q0();
 const it=(v,i,l)=>`<button class="lh-si ${S.view===v?'on':''}" onclick="LiteHigh.go('${v}')">${I(i,20)}${l}</button>`;
@@ -9954,21 +9995,22 @@ const shuf=()=>{S.shuf=!S.shuf;dock()},rep=()=>{S.rep=(S.rep+1)%3;dock()};
 const vol=v=>{S.vol=+v;au.volume=S.vol/100;if(yt&&yt.setVolume)yt.setVolume(S.vol)};
 async function likeCur(){const t=S.cur;if(!t)return;if(t.yt)return toast(T('Disponível nas músicas publicadas no LITEHIGH.','Available for songs published on LITEHIGH.'),'info');const r=await rpc('lh_toggle_like',{p_track:t.id});if(r.error)return authOr(r.error);t.liked=r.data.liked;t.likes=r.data.likes;dock();paintNp()}
 const fs=()=>{const v=$('lh-vw');(v.requestFullscreen||v.webkitRequestFullscreen||function(){}).call(v)};
-const lyrFocus=()=>{np(true);const b=$('np-lb');b&&b.scrollIntoView({behavior:'smooth',block:'start'})};
+const lyrFocus=()=>{np(true);lyr(true)};
 function queueView(){const l=S.queue||[];modal(`<h3>${T('Fila de reprodução','Play queue')}</h3>${l.map((t,i)=>`<div class="lh-row" onclick="LiteHigh.mclose();LiteHigh.play(${i},LiteHigh.queue())" style="${i===S.qi?'background:#3db8ff2e':''}">${cvh(t)}<div class="t"><b>${esc(t.title)}</b><small>${esc(t.artist.name)}</small></div></div>`).join('')||'—'}`)}
 const svgS='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h4l10 12h4M3 18h4l3-3.6M14 8.6L17 6h4M18 3l3 3-3 3M18 15l3 3-3 3"/></svg>';
 const svgR='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg>';
 function dock(){const d=$('lh-dock'),t=S.cur;if(!d)return;if(!t){d.classList.remove('on');return}d.classList.add('on');const pl=playing();
 d.innerHTML=`<div class="lf" onclick="LiteHigh.np(true)">${cvh(t)}<div class="t"><b>${esc(t.title)}</b><small>${esc(t.artist.name)}</small></div></div><button class="lh-ib mp" onclick="LiteHigh.likeCur()" style="${t.liked?'color:#ff5fa2':''}">${I('heart',20)}</button><button class="lh-ib mp" onclick="LiteHigh.toggle()">${I(pl?'pause':'play',22)}</button><div class="mid"><div class="lh-ctl"><button class="lh-ib ${S.shuf?'on':''}" onclick="LiteHigh.shuf()">${svgS}</button><button class="lh-ib" onclick="LiteHigh.nx(-1)">${I('prev')}</button><button class="lh-ib big" onclick="LiteHigh.toggle()">${I(pl?'pause':'play',20)}</button><button class="lh-ib" onclick="LiteHigh.nx(1)">${I('next')}</button><button class="lh-ib ${S.rep?'on':''}" onclick="LiteHigh.rep()">${svgR}${S.rep===2?'<b style="position:absolute;font-size:8px;top:11px;right:11px">1</b>':''}</button></div><div class="lh-tm"><span id="lh-pc">0:00</span><div class="lh-bar" onclick="LiteHigh.seek(event)"><i id="lh-pi"></i></div><span id="lh-pd">0:00</span></div></div><div class="rt"><button class="lh-ib" onclick="LiteHigh.likeCur()" style="${t.liked?'color:#ff5fa2':''}" title="like">${I('heart',19)}</button>${t.artist.id?`<button class="lh-ib" onclick="LiteHigh.tip('${t.artist.id}','${esc(t.artist.name)}','${t.id}')" title="mimo">${I('gift',19)}</button>`:''}<button class="lh-ib" onclick="LiteHigh.lyrFocus()" title="letra">${I('lyr',19)}</button><button class="lh-ib" onclick="LiteHigh.queueView()" title="fila">${I('q',19)}</button><input type="range" min="0" max="100" value="${S.vol==null?100:S.vol}" oninput="LiteHigh.vol(this.value)"></div>`}
-function np(on){const n=$('lh-np');if(!n)return;if(on)paintNp();n.classList.toggle('on',on)}
+function np(on){const n=$('lh-np');if(!n)return;if(on)paintNp();else n.classList.remove('lyr');n.classList.toggle('on',on)}
+const lyr=on=>{const n=$('lh-np');if(!n)return;if(on)paintLyr();n.classList.toggle('lyr',on)};
 function syncNp(){const n=$('lh-np');if(!n)return;n.classList.toggle('play',playing());if(n.classList.contains('on')||S.discFor!==(S.cur&&S.cur.id))paintNp()}
 function paintNp(){const t=S.cur,n=$('lh-np');if(!t||!n)return;const a=t.artist,vid=S.mode==='video'&&hasVid(t);
 $('np-tt').textContent=T('A tocar','Now playing');
 $('np-seg').innerHTML=`<button class="${vid?'':'on'}" onclick="LiteHigh.setMode('audio')">${I('music',15)}${T('Áudio','Audio')}</button><button class="${vid?'on':''}" ${hasVid(t)?'':'disabled'} onclick="LiteHigh.setMode('video')">${I('vid',15)}${T('Vídeo','Video')}</button>`;
 $('np-stage').classList.toggle('vid',vid);
-if(S.discFor!==t.id){S.discFor=t.id;const lab=(a.avatar_path||cvu(t))?`<img class="lh-lab" src="${esc(a.avatar_path?pub(a.avatar_path):cvu(t))}">`:'<span class="lh-lab" style="background:#3db8ff"></span>';$('np-disc').innerHTML=`<div class="lh-vinyl"></div>${lab}<div class="lh-hole"></div><div class="lh-arm"></div>`}
+if(S.discFor!==t.id){S.discFor=t.id;const u=a.avatar_path?pub(a.avatar_path):cvu(t);$('np-disc').innerHTML=(u?`<div class="lh-pic" style="background-image:url('${esc(u)}')"></div>`:`<div class="lh-pic lh-av0" style="display:flex;align-items:center;justify-content:center;font-size:84px">${esc((a.name||'?').charAt(0))}</div>`)+'<div class="lh-gl"></div><div class="lh-hole"></div>'}
 $('np-info').innerHTML=`<h2>${esc(t.title)}</h2><div class="ar" ${a.handle?`onclick="LiteHigh.np(false);LiteHigh.go('artist','${esc(a.handle)}')"`:''}>${esc(a.name)} ${seal(a.seal,16)}${a.id?`<span class="${a.online?'lh-on':'lh-off'}"></span>`:''}</div>
-<div class="np-act"><button class="lh-ib heart ${t.liked?'on':''}" onclick="LiteHigh.likeCur()" title="${T('Gostar','Like')}">${I('heart',20)}</button>${a.id?`<button class="lh-ib" onclick="LiteHigh.tip('${a.id}','${esc(a.name)}','${t.id}')" title="${T('Enviar mimo','Send tip')}">${I('gift',20)}</button>`:''}${t.yt?'':`<button class="lh-ib" onclick="LiteHigh.addPl('${t.id}')" title="playlist">${I('plus',20)}</button><button class="lh-ib" onclick="LiteHigh.dl('${t.id}')" title="offline">${I('dl',20)}</button>`}<button class="lh-ib" onclick="LiteHigh.queueView()" title="${T('Fila','Queue')}">${I('q',20)}</button></div>
+<div class="np-act"><button class="lh-ib heart ${t.liked?'on':''}" onclick="LiteHigh.likeCur()" title="${T('Gostar','Like')}">${I('heart',20)}</button>${a.id?`<button class="lh-ib" onclick="LiteHigh.tip('${a.id}','${esc(a.name)}','${t.id}')" title="${T('Enviar mimo','Send tip')}">${I('gift',20)}</button>`:''}${t.yt?'':`<button class="lh-ib" onclick="LiteHigh.addPl('${t.id}')" title="playlist">${I('plus',20)}</button><button class="lh-ib" onclick="LiteHigh.dl('${t.id}')" title="offline">${I('dl',20)}</button>`}<button class="lh-ib" onclick="LiteHigh.lyr(true)" title="${T('Letra','Lyrics')}">${I('lyr',20)}</button><button class="lh-ib" onclick="LiteHigh.queueView()" title="${T('Fila','Queue')}">${I('q',20)}</button></div>
 <div class="lh-tm" style="margin:12px 0 10px"><span id="lh-c">0:00</span><div class="lh-bar" onclick="LiteHigh.seek(event)"><i id="lh-bi"></i></div><span id="lh-d">0:00</span></div>
 <div class="lh-ctl" style="justify-content:center;gap:12px"><button class="lh-ib ${S.shuf?'on':''}" onclick="LiteHigh.shuf()">${svgS}</button><button class="lh-ib" onclick="LiteHigh.nx(-1)">${I('prev',22)}</button><button class="lh-ib big" style="width:58px;height:58px" onclick="LiteHigh.toggle()">${I(playing()?'pause':'play',26)}</button><button class="lh-ib" onclick="LiteHigh.nx(1)">${I('next',22)}</button><button class="lh-ib ${S.rep?'on':''}" onclick="LiteHigh.rep()">${svgR}</button></div>`;
 paintLyr();n.classList.toggle('play',playing())}
@@ -9998,7 +10040,22 @@ const id=ytId(q);let loc=(await rpc('lh_feed',{p_q:q,p_limit:20})).data||[];let 
 if(id){ys=[ytTrack(id,'YouTube · '+id,'YouTube')];try{const o=await(await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id))).json();ys=[ytTrack(id,o.title,o.author_name,o.thumbnail_url)]}catch(e){}}
 else{const y=await cached('yt_'+q.toLowerCase(),300000,async()=>(await sb().functions.invoke('litehigh-youtube',{body:{action:'search',q}})).data||{});if(y.ok)ys=(y.items||[]).map(i=>ytTrack(i.id,i.title,i.channel,i.thumb));else note=y.code==='not_configured'?T('A pesquisa no YouTube ainda não está activada. Cola aqui um link do YouTube para ouvir já.','YouTube search is not enabled yet. Paste a YouTube link to listen now.'):T('YouTube indisponível de momento.','YouTube unavailable right now.')}
 S.ys=ys;$('lh-sr').innerHTML=`${ar.length?`<div class="lh-shelf" style="margin-bottom:10px">${ar.map(a=>`<div class="lh-tc rd" onclick="LiteHigh.go('artist','${esc(a.handle)}')">${av(a.avatar_path,a.name,'im')}<b>${esc(a.name)} ${seal(a.seal,14)}</b><small>${T('Artista','Artist')}</small></div>`).join('')}</div>`:''}${loc.length?`<div class="lh-h"><h2>LITEHIGH</h2></div><div class="lh-card">${loc.map((t,i)=>row(t,i)).join('')}</div>`:''}<div class="lh-h"><h2><span class="lh-yt">▶ YOUTUBE</span> ${T('modo áudio','audio mode')}</h2></div>${note?`<div class="lh-card" style="color:var(--m)">${note}</div>`:''}<div class="lh-card">${ys.map((t,i)=>row(t,i).replace(/LiteHigh\.play\(\d+\)/,`LiteHigh.play(${i},LiteHigh.ys())`)).join('')||(note?'':'—')}</div>`}
-function renderPlans(){const c=S.cfg,cur=S.me.profile?S.me.profile.plan:'free';const dl=n=>n>9999?T('Downloads offline ilimitados','Unlimited offline downloads'):n>0?`${n} ${T('músicas offline','offline songs')}`:T('Sem downloads offline','No offline downloads');const P=[['free',0],['standard',c.plans.standard],['premium',c.plans.premium]];$('lh-w').innerHTML=`<div class="lh-plans">${P.map(p=>`<div class="lh-pl ${p[0]==='premium'?'hot':''}"><b style="text-transform:capitalize">${p[0]}</b><div class="p">${p[1]?mt(p[1]):T('Grátis','Free')}<small style="font-size:12px;color:var(--m)">${p[1]?T('/mês','/mo'):''}</small></div><ul><li>${T('Ouvir tudo, com letras e disco','Stream everything with lyrics and vinyl')}</li><li>${T('Enviar mimos aos artistas','Send tips to artists')}</li><li>${dl(c.downloads[p[0]])}</li></ul>${p[0]===cur?`<span class="lh-pill">${T('Plano actual','Current plan')}</span>`:p[1]?`<button class="lh-btn" onclick="LiteHigh.buy('plan','${p[0]}')">${T('Assinar','Subscribe')}</button>`:''}</div>`).join('')}</div>`}
+S.pm=1;
+const CK='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>',NO='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg>';
+const planPrice=(p,M)=>{const c=S.cfg,d=M===12?c.disc.m12:M===3?c.disc.m3:0;return Math.round(c.plans[p]*M*(1-d/100)*100)/100};
+const setPm=m=>{S.pm=m;renderPlans()};
+function freeInfo(){const u=S.me.profile&&S.me.profile.plan_until;toast(u?T('O teu plano pago continua até '+new Date(u).toLocaleDateString('pt-PT')+' e depois volta ao grátis automaticamente.','Your paid plan runs until '+new Date(u).toLocaleDateString('en-GB')+' and then returns to free automatically.'):T('Já estás no plano grátis.','You are on the free plan.'),'info')}
+function renderPlans(){const c=S.cfg,pr=S.me.profile,cur=pr?pr.plan:'free',until=pr&&pr.plan_until?new Date(pr.plan_until).toLocaleDateString(L()==='en'?'en-GB':'pt-PT'):null,M=S.pm||1;
+const dlt=n=>n>9999?T('Downloads offline ilimitados','Unlimited offline downloads'):n>0?T(n+' músicas offline',n+' offline songs'):T('Sem downloads offline','No offline downloads');
+const feats=p=>[[1,T('Todo o catálogo LITEHIGH','Full LITEHIGH catalogue')],[1,T('Letras sincronizadas e modo vídeo','Synced lyrics and video mode')],[1,T('Playlists, fila e favoritas','Playlists, queue and favourites')],[1,T('Enviar mimos aos artistas','Send tips to artists')],[c.downloads[p]>0,dlt(c.downloads[p])]];
+const cta=p=>{if(p==='free')return cur==='free'?`<button class="lh-btn g" disabled>${T('Plano actual','Current plan')}</button>`:`<button class="lh-btn g" onclick="LiteHigh.freeInfo()">${T('Voltar ao grátis','Back to free')}</button>`;
+const lbl=p===cur?T('Renovar','Renew'):cur==='free'?T('Assinar','Subscribe'):p==='premium'?T('Fazer upgrade','Upgrade'):T('Mudar para Standard','Switch to Standard');return `<button class="lh-btn ${p==='premium'?'':'g'}" onclick="LiteHigh.buy('plan','${p}')">${lbl} · ${mt(planPrice(p,M))}</button>`};
+const card=p=>{const price=p==='free'?0:planPrice(p,M),full=p==='free'?0:c.plans[p]*M,per=p==='free'?0:Math.round(price/M*100)/100;
+return `<div class="pl-card ${p==='premium'?'hot':''} ${p===cur?'cur':''}">${p===cur?`<span class="pl-tag ok">${T('PLANO ACTUAL','CURRENT PLAN')}</span>`:p==='premium'?`<span class="pl-tag">${T('MAIS COMPLETO','BEST VALUE')}</span>`:''}<h3 style="text-transform:capitalize">${p==='free'?T('Grátis','Free'):p}</h3><div><div class="pl-price">${p==='free'?'0 MT':mt(per)}<small> ${p==='free'?'':T('/ mês','/ month')}</small></div><div class="pl-old">${p!=='free'&&price<full?`<s>${mt(full)}</s> · ${T('pagas','you pay')} ${mt(price)} ${T('por','for')} ${M} ${T('meses','months')}`:p!=='free'&&M>1?`${mt(price)} ${T('por','for')} ${M} ${T('meses','months')}`:'&nbsp;'}</div></div><ul>${feats(p).map(f=>`<li class="${f[0]?'':'no'}">${f[0]?CK:NO}<span>${f[1]}</span></li>`).join('')}</ul>${p===cur&&until&&p!=='free'?`<div class="pl-note" style="margin:0">${T('Activo até','Active until')} ${until}</div>`:''}${cta(p)}</div>`};
+$('lh-w').innerHTML=`<div class="pl-hd"><h1>${T('Escolhe o teu plano','Choose your plan')}</h1><p>${T('Ouve sem limites e leva a tua música contigo. Muda ou renova quando quiseres.','Listen without limits and take your music with you. Change or renew anytime.')}</p><div class="pl-bill">${[[1,T('1 mês','1 month'),0],[3,T('3 meses','3 months'),c.disc.m3],[12,T('12 meses','12 months'),c.disc.m12]].map(x=>`<button class="${M===x[0]?'on':''}" onclick="LiteHigh.setPm(${x[0]})">${x[1]}${x[2]?`<i>-${x[2]}%</i>`:''}</button>`).join('')}</div></div>
+<div class="pl-grid">${['free','standard','premium'].map(card).join('')}</div>
+<table class="pl-cmp"><tr><th></th><th>${T('Grátis','Free')}</th><th>Standard</th><th>Premium</th></tr>${[[T('Catálogo completo','Full catalogue'),1,1,1],[T('Letras e vídeo','Lyrics and video'),1,1,1],[T('Playlists e fila','Playlists and queue'),1,1,1],[T('Mimos aos artistas','Tips to artists'),1,1,1],[T('Músicas offline',"Offline songs"),dlt(c.downloads.free).replace(/^Sem.*|^No.*/,'—'),c.downloads.standard,c.downloads.premium>9999?'∞':c.downloads.premium]].map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${v===1?CK:v}</td>`).join('')}</tr>`).join('')}</table>
+<div class="pl-pay"><span>LitePay</span><span>M-Pesa</span><span>e-Mola</span><span>Visa / Mastercard</span><span>PayPal</span></div><div class="pl-note">${T('Pagamento seguro. O plano activa-se logo após a confirmação.','Secure payment. Your plan activates right after confirmation.')}</div>`}
 async function renderWallet(){if(!S.me.auth){$('lh-w').innerHTML=`<div class="lh-card" style="text-align:center"><button class="lh-btn" onclick="LiteHigh.login()">${T('Entrar','Sign in')}</button></div>`;return}await refresh();const m=S.me,same=m.wallet_type==='creator';$('lh-w').innerHTML=`<div class="lh-card" style="background:linear-gradient(150deg,#4cc9ff44,#081424aa)"><small>LITEPAY</small><div style="font-size:38px;font-weight:300">${mt(m.wallet)}</div>${same?'':`<small>${T('Ganhos como artista','Artist earnings')}: <b>${mt(m.earnings)}</b></small>`}</div>${!same&&m.earnings>0?`<button class="lh-btn" onclick="LiteHigh.cash(${m.earnings})">${T('Transferir ganhos para a LitePay','Move earnings to LitePay')}</button>`:''}<p style="color:var(--m);font-size:13px">${T('Depósitos e levantamentos (M-Pesa, e-Mola) fazem-se no LitePay principal da LITENET.','Deposits and withdrawals (M-Pesa, e-Mola) are done in the main LitePay of LITENET.')}</p>`}
 async function cash(v){const r=await rpc('lh_cashout_to_litepay',{p_amount:v});if(r.error)return toast(err(r.error),'warn');toast(T('Transferido!','Transferred!'));renderWallet()}
 /* ---- estúdio ---- */
@@ -10014,8 +10071,8 @@ async function addTrack(){const f=$('up-f').files[0],t=$('up-t').value.trim();if
 async function delTrack(id){if(!confirm(T('Apagar esta música?','Delete this track?')))return;const r=await rpc('lh_delete_track',{p_id:id});if(r.error)return toast(err(r.error),'warn');const ps=[r.data.audio_path,r.data.cover_path].filter(Boolean);if(ps.length)sb().storage.from('litehigh').remove(ps);Object.keys(localStorage).filter(k=>k.startsWith('lhc_')).forEach(k=>localStorage.removeItem(k));renderStudio()}
 /* ---- pagamentos ---- */
 function tip(id,name,track){if(!S.me.auth)return login();if(!S.me.profile)return profileForm();S.pay={kind:'tip',target:id,track:track||null,name:name};payModal(T('Mimo para ','Tip for ')+name,100)}
-function buy(kind,v){if(!S.me.auth)return login();if(!S.me.profile)return profileForm();S.pay=kind==='plan'?{kind:'plan',plan:v,months:1}:{kind:'seal',seal:v};const amt=kind==='plan'?S.cfg.plans[v]:S.cfg.seals[v];payModal(kind==='plan'?`Plano ${v}`:T('Selo ','Seal ')+v,amt)}
-function payModal(title,amt){const P=S.pay;P.m='litepay';modal(`<h3>${esc(title)}</h3>${P.kind==='tip'?`<div class="f"><label>${T('Valor (MT)','Amount (MT)')} · min ${S.cfg.min_tip}</label><input id="pm-a" type="number" min="${S.cfg.min_tip}" value="${amt}"></div><div class="f"><input id="pm-n" placeholder="${T('O seu nome (opcional)','Your name (optional)')}"></div><div class="f"><textarea id="pm-m" rows="2" maxlength="300" placeholder="${T('Mensagem para o artista','Message for the artist')}"></textarea></div>`:P.kind==='plan'?`<div class="f"><label>${T('Meses','Months')}</label><select id="pm-mo" onchange="LiteHigh.pay.months=+this.value;document.getElementById('pm-t').textContent=LiteHigh.mt(${amt}*+this.value)"><option>1</option><option>3</option><option>12</option></select></div><div style="font-size:26px" id="pm-t">${mt(amt)}</div>`:`<div style="font-size:26px">${mt(amt)}</div>`}<div class="lh-pm" id="pm-g">${[['litepay','LitePay',mt(S.me.wallet)],['mpesa','M-Pesa',T('No telemóvel','On your phone')],['emola','e-Mola',T('No telemóvel','On your phone')],['credit_card','Visa / Mastercard',''],['paypal','PayPal','USD']].map(x=>`<button data-m="${x[0]}" class="${x[0]==='litepay'?'on':''}" onclick="LiteHigh.pm('${x[0]}')"><b>${x[1]}</b><br><small>${x[2]}</small></button>`).join('')}</div><button class="lh-btn" style="width:100%" id="pm-go" onclick="LiteHigh.doPay()">${T('Pagar','Pay')}</button><div id="pm-pp"></div>`)}
+function buy(kind,v){if(!S.me.auth)return login();if(!S.me.profile)return profileForm();S.pay=kind==='plan'?{kind:'plan',plan:v,months:S.pm||1}:{kind:'seal',seal:v};const amt=kind==='plan'?planPrice(v,S.pm||1):S.cfg.seals[v];payModal(kind==='plan'?T('Plano ','Plan ')+v.charAt(0).toUpperCase()+v.slice(1):T('Selo ','Seal ')+v,amt)}
+function payModal(title,amt){const P=S.pay;P.m='litepay';modal(`<h3>${esc(title)}</h3>${P.kind==='tip'?`<div class="f"><label>${T('Valor (MT)','Amount (MT)')} · min ${S.cfg.min_tip}</label><input id="pm-a" type="number" min="${S.cfg.min_tip}" value="${amt}"></div><div class="f"><input id="pm-n" placeholder="${T('O seu nome (opcional)','Your name (optional)')}"></div><div class="f"><textarea id="pm-m" rows="2" maxlength="300" placeholder="${T('Mensagem para o artista','Message for the artist')}"></textarea></div>`:P.kind==='plan'?`<div style="opacity:.75;margin:2px 0 4px">${P.months} ${T('mês(es)','month(s)')}</div><div style="font-size:30px" id="pm-t">${mt(amt)}</div>`:`<div style="font-size:26px">${mt(amt)}</div>`}<div class="lh-pm" id="pm-g">${[['litepay','LitePay',mt(S.me.wallet)],['mpesa','M-Pesa',T('No telemóvel','On your phone')],['emola','e-Mola',T('No telemóvel','On your phone')],['credit_card','Visa / Mastercard',''],['paypal','PayPal','USD']].map(x=>`<button data-m="${x[0]}" class="${x[0]==='litepay'?'on':''}" onclick="LiteHigh.pm('${x[0]}')"><b>${x[1]}</b><br><small>${x[2]}</small></button>`).join('')}</div><button class="lh-btn" style="width:100%" id="pm-go" onclick="LiteHigh.doPay()">${T('Pagar','Pay')}</button><div id="pm-pp"></div>`)}
 const pm=m=>{S.pay.m=m;document.querySelectorAll('#pm-g button').forEach(b=>b.classList.toggle('on',b.dataset.m===m))};
 async function intent(){const P=S.pay;const a=$('pm-a');const r=await rpc('lh_create_intent',{p_kind:P.kind,p_target:P.target||null,p_amount:a?+a.value:null,p_plan:P.plan||null,p_months:P.months||1,p_seal:P.seal||null,p_message:$('pm-m')?$('pm-m').value:null,p_name:$('pm-n')?$('pm-n').value:null,p_track:P.track||null});if(r.error)throw r.error;return r.data}
 async function doPay(){const b=$('pm-go');b.disabled=true;try{const P=S.pay,it=await intent();if(P.m==='litepay'){const r=await rpc('lh_pay_wallet',{p_intent:it.id});if(r.error)throw r.error;return done()}
@@ -10028,7 +10085,7 @@ const theme=()=>{S.theme=S.theme==='dark'?'light':'dark';localStorage.setItem('l
 const lang=()=>{try{App.setLang(L()==='en'?'pt':'en')}catch(e){}setTimeout(()=>view(S.view,S.artist&&S.artist.handle),50)};
 (async()=>{try{const p=JSON.parse(localStorage.getItem('lh_pend')||'null');if(p){const{data:u}=await sb().auth.getSession();if(u&&u.session&&await Paysuite.status(p.r)==='paid'){const r=await rpc('lh_redeem',{p_intent:p.i,p_reference:p.r});if(!r.error)localStorage.removeItem('lh_pend')}}}catch(e){}})();
 window.addEventListener('load',()=>{const m=location.hash.match(/^#litehigh\/([a-z0-9_]+)/);if(m)setTimeout(async()=>{await open();view('artist',m[1])},900)});
-return{open,close,view,go,side,find,play,toggle,nx,np,seek,like,follow,sort,more,shuf,rep,vol,queueView,setMode,likeCur,fs,lyrFocus,typing,clearQ,queue:()=>S.queue,newPl,delPl,rmPl,addPl,doAddPl,mclose,rc:()=>S.rc,lst:()=>S.list,ys:()=>S.ys,q2:()=>S.q2,login,auth,me,out,profileForm,saveProfile,tip,buy,pm,doPay,dl,cash,addTrack,delTrack,theme,lang,t:toast,mt,get pay(){return S.pay},}
+return{open,close,view,go,side,find,play,toggle,nx,np,seek,like,follow,sort,more,shuf,rep,vol,queueView,lyr,setPm,freeInfo,setMode,likeCur,fs,lyrFocus,typing,clearQ,queue:()=>S.queue,newPl,delPl,rmPl,addPl,doAddPl,mclose,rc:()=>S.rc,lst:()=>S.list,ys:()=>S.ys,q2:()=>S.q2,login,auth,me,out,profileForm,saveProfile,tip,buy,pm,doPay,dl,cash,addTrack,delTrack,theme,lang,t:toast,mt,get pay(){return S.pay},}
 })();
 
 </script>

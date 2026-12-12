@@ -9832,14 +9832,14 @@ const A=new Audio();A.preload='none';
 const YTE={p:null,vid:null,on:false,st:-1,q:[],ev:{},tm:null,pi:null,box:null,loop:false,vol:1,rate:1,loading:false,
 emit(n){(YTE.ev[n]||[]).slice().forEach(f=>{try{f({type:n})}catch(e){}})},
 api(cb){if(window.YT&&window.YT.Player){cb();return}YTE.q.push(cb);if(YTE.loading)return;YTE.loading=true;const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=function(){try{prev&&prev()}catch(e){}YTE.q.splice(0).forEach(f=>{try{f()}catch(e){}})};const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.async=true;s.onerror=()=>{YTE.loading=false;YTE.q=[];toast(T('Não foi possível carregar o leitor do YouTube. Verifica a ligação.','Could not load the YouTube player. Check your connection.'),'warn')};document.head.appendChild(s)},
-mk(){if(YTE.box&&document.body.contains(YTE.box))return;if(!document.getElementById('lh-ytcss')){const st=document.createElement('style');st.id='lh-ytcss';st.textContent='#lh-ytbox{position:fixed;left:-9999px;top:0;width:240px;height:240px;z-index:100700;border-radius:14px;overflow:hidden;background:#000}#lh-ytbox.show{box-shadow:0 14px 44px #000a}#lh-ytbox iframe{width:100%;height:100%;border:0;display:block}.lh-ytb{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:#ff0033;color:#fff;margin-left:6px;vertical-align:middle}';document.head.appendChild(st)}const b=document.createElement('div');b.id='lh-ytbox';b.innerHTML='<div id="lh-ytp"></div>';document.body.appendChild(b);YTE.box=b;YTE.p=null},
-load(id){YTE.mk();YTE.vid=id;YTE.on=true;YTE.st=-1;try{A.pause()}catch(e){}
+mk(){if(YTE.box&&document.body.contains(YTE.box))return;if(!document.getElementById('lh-ytcss')){const st=document.createElement('style');st.id='lh-ytcss';st.textContent='#lh-ytbox{position:fixed;left:-9999px;top:0;width:240px;height:240px;z-index:100700;border-radius:16px;overflow:hidden;background:#000;-webkit-user-select:none;user-select:none}#lh-ytbox.show{box-shadow:0 24px 60px -20px #000}#lh-ytfr{position:absolute;left:0;right:0;top:-30%;height:160%;pointer-events:none}#lh-ytfr iframe{width:100%;height:100%;border:0;display:block;pointer-events:none}#lh-ytcv{position:absolute;inset:0;z-index:2;background:#000 center/cover no-repeat;opacity:1;transition:opacity .3s;pointer-events:none}#lh-ytbox.pl #lh-ytcv{opacity:0}#lh-ytsh{position:absolute;inset:0;z-index:3;background:transparent;cursor:default;-webkit-tap-highlight-color:transparent}.lh-ytb{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:#ff0033;color:#fff;margin-left:6px;vertical-align:middle}';document.head.appendChild(st)}const b=document.createElement('div');b.id='lh-ytbox';b.innerHTML='<div id="lh-ytfr"><div id="lh-ytp"></div></div><div id="lh-ytcv"></div><div id="lh-ytsh" oncontextmenu="return false"></div>';document.body.appendChild(b);YTE.box=b;YTE.p=null},
+load(id,cover){YTE.mk();YTE.vid=id;YTE.on=true;YTE.st=-1;YTE.box.classList.remove('pl');const cv=document.getElementById('lh-ytcv');if(cv)cv.style.backgroundImage=cover?'url("'+String(cover).replace(/"/g,'%22')+'")':'none';try{A.pause()}catch(e){}
 YTE.api(()=>{if(YTE.vid!==id||!YTE.on)return;if(YTE.p&&YTE.p.loadVideoById){try{YTE.p.loadVideoById(id);YTE.p.setVolume(YTE.vol*100)}catch(e){}return}
-YTE.p=new window.YT.Player('lh-ytp',{width:'100%',height:'100%',videoId:id,playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1,controls:1,fs:1,iv_load_policy:3,origin:location.origin},events:{onReady:e=>{try{e.target.setVolume(YTE.vol*100);e.target.playVideo()}catch(x){}YTE.emit('loadedmetadata')},onStateChange:YTE.state,onError:YTE.err}})});
+YTE.p=new window.YT.Player('lh-ytp',{width:'100%',height:'100%',videoId:id,playerVars:{autoplay:1,playsinline:1,rel:0,modestbranding:1,controls:0,disablekb:1,fs:0,cc_load_policy:0,iv_load_policy:3,origin:location.origin},events:{onReady:e=>{try{e.target.setVolume(YTE.vol*100);e.target.playVideo()}catch(x){}YTE.emit('loadedmetadata')},onStateChange:YTE.state,onError:YTE.err}})});
 clearInterval(YTE.tm);YTE.tm=setInterval(()=>{if(YTE.on&&YTE.st===1)YTE.emit('timeupdate')},500);clearInterval(YTE.pi);YTE.pi=setInterval(()=>{try{placeYT()}catch(e){}},400)},
-state(e){if(!YTE.on)return;YTE.st=e.data;if(e.data===1){YTE.emit('playing');YTE.emit('play');YTE.emit('loadedmetadata')}else if(e.data===2){YTE.emit('pause')}else if(e.data===0){if(YTE.loop){try{YTE.p.seekTo(0,true);YTE.p.playVideo()}catch(x){}}else{YTE.emit('pause');YTE.emit('ended')}}},
+state(e){if(!YTE.on)return;YTE.st=e.data;try{if(e.data===1)YTE.box.classList.add('pl');else if(e.data===0||e.data===2||e.data===5||e.data===-1)YTE.box.classList.remove('pl')}catch(x){}if(e.data===1){YTE.emit('playing');YTE.emit('play');YTE.emit('loadedmetadata')}else if(e.data===2){YTE.emit('pause')}else if(e.data===0){if(YTE.loop){try{YTE.p.seekTo(0,true);YTE.p.playVideo()}catch(x){}}else{YTE.emit('pause');YTE.emit('ended')}}},
 err(){if(!YTE.on)return;YTE.emit('error')},
-stop(){if(!YTE.on)return;YTE.on=false;YTE.st=-1;clearInterval(YTE.tm);clearInterval(YTE.pi);try{YTE.p&&YTE.p.stopVideo&&YTE.p.stopVideo()}catch(e){}try{placeYT()}catch(e){}}};
+stop(){if(!YTE.on)return;YTE.on=false;YTE.st=-1;try{YTE.box.classList.remove('pl')}catch(x){}clearInterval(YTE.tm);clearInterval(YTE.pi);try{YTE.p&&YTE.p.stopVideo&&YTE.p.stopVideo()}catch(e){}try{placeYT()}catch(e){}}};
 const au={
 addEventListener(n,f){A.addEventListener(n,e=>{if(!YTE.on)f(e)});(YTE.ev[n]=YTE.ev[n]||[]).push(f)},
 get paused(){return YTE.on?(YTE.st!==1&&YTE.st!==3):A.paused},
@@ -9854,7 +9854,7 @@ get src(){return A.src},set src(u){YTE.stop();A.src=u},
 getAttribute(k){return YTE.on?(k==='src'?'yt:'+YTE.vid:null):A.getAttribute(k)},
 play(){if(YTE.on){try{YTE.p&&YTE.p.playVideo&&YTE.p.playVideo()}catch(e){}return Promise.resolve()}return A.play()},
 pause(){if(YTE.on){try{YTE.p&&YTE.p.pauseVideo&&YTE.p.pauseVideo()}catch(e){}}else A.pause()}};
-function placeYT(){const b=YTE.box;if(!b)return;const n=$('lh-np'),s=$('lh-ytslot');if(YTE.on&&S.cur&&S.cur.yt&&n&&n.classList.contains('on')&&S.mode==='video'&&s){const r=s.getBoundingClientRect();if(r.width>40&&r.height>20){b.className='show';b.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px';return}}b.className='';b.style.cssText=''}
+function placeYT(){const b=YTE.box;if(!b)return;const n=$('lh-np'),s=$('lh-ytslot');if(YTE.on&&S.cur&&S.cur.yt&&n&&n.classList.contains('on')&&S.mode==='video'&&s){const r=s.getBoundingClientRect();if(r.width>40&&r.height>20){b.classList.add('show');b.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px';return}}b.classList.remove('show');b.style.cssText=''}
 window.addEventListener('resize',()=>{try{placeYT()}catch(e){}});
 const css=`
 body.lh-open #lns-fab,body.lh-open [id^="lns-"],body.lh-open #lcs-root,body.lh-open #vt-root{display:none!important}
@@ -10082,7 +10082,7 @@ function pick(key,i){play(i,S.lists[key]||[])}
 function shuffleAll(key){const l=S.lists[key]||[];if(!l.length)return toast(T('Ainda não há músicas aqui.','No songs here yet.'),'info');S.shuf=true;play(Math.floor(Math.random()*l.length),l);paintCtl()}
 /* o src é definido de forma síncrona para a próxima música arrancar mesmo com o ecrã bloqueado */
 function load(i){const t=(S.queue||[])[i];if(!t)return;S.qi=i;S.cur=t;S.lyr=null;S.lrc=null;S.lk=-1;
-if(t.yt){S.seq=(S.seq||0)+1;if(S.blob){URL.revokeObjectURL(S.blob);S.blob=null}try{A.pause()}catch(e){}au.loop=S.rep===2;S.mode=S.ytAudio?'audio':'video';YTE.load(t.yt);meta(t);dock();const n=$('lh-np');if(n&&n.classList.contains('on'))paintNp();return}
+if(t.yt){S.seq=(S.seq||0)+1;if(S.blob){URL.revokeObjectURL(S.blob);S.blob=null}try{A.pause()}catch(e){}au.loop=S.rep===2;S.mode=S.ytVideo?'video':'audio';YTE.load(t.yt,t.cover_url);meta(t);dock();const n=$('lh-np');if(n&&n.classList.contains('on'))paintNp();return}
 const src=pub(t.audio_path),seq=S.seq=(S.seq||0)+1,go=u=>{if(seq!==S.seq)return;if(S.blob){URL.revokeObjectURL(S.blob);S.blob=null}if(u!==src)S.blob=u;au.src=u;au.play().catch(()=>{paintCtl()})};
 au.loop=S.rep===2;
 if(S.cache.has(src))caches.open('lh-offline').then(c=>c.match(src)).then(async h=>go(h?URL.createObjectURL(await h.blob()):src)).catch(()=>go(src));else go(src);
@@ -10126,18 +10126,19 @@ const n=$('lh-np');if(n)n.classList.toggle('play',pl);syncVid()}
 function np(on){const n=$('lh-np');if(!n)return;if(on)paintNp();else{n.classList.remove('lyr')}n.classList.toggle('on',on);setTimeout(placeYT,30);setTimeout(placeYT,450);if(!on){const v=$('lh-v');if(v)v.pause()}else syncVid()}
 const lyr=on=>{const n=$('lh-np');if(!n)return;if(on)paintLyr();n.classList.toggle('lyr',on)};
 const lyrFocus=()=>{np(true);lyr(true)};
-function setMode(m){if(m==='video'&&!hasVid(S.cur))return toast(T('Esta música não tem videoclipe.','This song has no video.'),'info');S.mode=m;if(S.cur&&S.cur.yt)S.ytAudio=m==='audio';paintNp()}
+function setMode(m){if(m==='video'&&!hasVid(S.cur))return toast(T('Esta música não tem videoclipe.','This song has no video.'),'info');S.mode=m;if(S.cur&&S.cur.yt)S.ytVideo=m==='video';paintNp()}
 function syncVid(){const v=$('lh-v'),n=$('lh-np');if(!v||!n||S.mode!=='video'||!n.classList.contains('on')||!hasVid(S.cur))return;const d=v.duration;if(isFinite(d)&&d>0){const want=au.currentTime%d;if(Math.abs(v.currentTime-want)>.5)v.currentTime=want}if(au.paused)v.pause();else if(v.paused)v.play().catch(()=>{})}
+function deck(art,a){const lab=art?`<img class="lh-lab" src="${esc(art)}" alt="">`:`<span class="lh-lab" style="display:flex;align-items:center;justify-content:center;background:var(--a);color:var(--on);font-weight:700;font-size:22px">${esc(((a&&a.name)||'?').charAt(0).toUpperCase())}</span>`;return `<div class="lh-deck"><div class="lh-vinyl">${lab}<span class="lh-hole"></span></div><i class="lh-arm"></i></div>`}
 function paintNp(){const t=S.cur,n=$('lh-np');if(!t||!n)return;const a=t.artist,vid=S.mode==='video'&&hasVid(t),art=cvu(t)||(a.avatar_path?pub(a.avatar_path):'');
 $('np-tt').textContent=T('A tocar','Now playing');
 $('np-bg').style.backgroundImage=art?`url('${art.replace(/'/g,'%27')}')`:'none';
-$('np-stage').innerHTML=(vid&&t.yt)?`<div class="np-video" id="lh-ytslot"></div>`:vid?`<div class="np-video"><video id="lh-v" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" tabindex="-1" aria-hidden="true" src="${esc(pub(t.video_path))}"></video><div class="sh" oncontextmenu="return false"></div></div>`:art?`<div class="np-art" style="background-image:url('${esc(art)}')"></div>`:`<div class="np-art lh-av0">${esc((a.name||'?').charAt(0).toUpperCase())}</div>`;
+$('np-stage').innerHTML=(vid&&t.yt)?`<div class="np-video" id="lh-ytslot"></div>`:vid?`<div class="np-video"><video id="lh-v" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nodownload nofullscreen noremoteplayback" tabindex="-1" aria-hidden="true" src="${esc(pub(t.video_path))}"></video><div class="sh" oncontextmenu="return false"></div></div>`:deck(art,a);
 if(vid&&!t.yt)$('lh-v').addEventListener('loadedmetadata',syncVid);
 $('np-info').innerHTML=`<div class="np-title"><div class="t"><h2>${esc(t.title)}</h2><div class="ar" ${a.handle?`onclick="LiteHigh.np(false);LiteHigh.go('artist','${esc(a.handle)}')"`:''}>${esc(a.name)} ${seal(a.seal,15)}</div></div><button class="lh-ib fav" data-c="fav" onclick="LiteHigh.likeCur()" aria-label="${T('Favorita','Favourite')}">${I('star',21)}</button>${a.id?`<button class="np-tip" onclick="LiteHigh.tipNow()">${I('heart',18)}<span>${T('Mimo','Tip')}</span></button>`:''}</div>
 <div class="np-ctl">${bShuf()}<button class="lh-ib" onclick="LiteHigh.nx(-1)" aria-label="${T('Anterior','Previous')}">${solid('prev',28)}</button><button class="lh-ib big" data-c="play" data-s="30" onclick="LiteHigh.toggle()"></button><button class="lh-ib" onclick="LiteHigh.nx(1)" aria-label="${T('Seguinte','Next')}">${solid('next',28)}</button>${bRep()}</div>
 <div class="np-time"><input class="lh-rg" type="range" min="0" max="1000" value="0" oninput="LiteHigh.scrub(this.value)" onchange="LiteHigh.seek(this.value)" aria-label="${T('Posição','Position')}"><div><span data-t="c">0:00</span><span data-t="d">0:00</span></div></div>
 <div class="np-act"><button onclick="LiteHigh.lyr(true)">${I('lyr',20)}<span>${T('Letra','Lyrics')}</span></button><button class="${vid?'on':''}" ${hasVid(t)?'':'disabled'} onclick="LiteHigh.setMode('${vid?'audio':'video'}')">${I('vid',20)}<span>${T('Vídeo','Video')}</span></button><button onclick="LiteHigh.addPl('${t.id}')">${I('plus',20)}<span>Playlist</span></button><button onclick="LiteHigh.dl('${t.id}')">${I('dl',20)}<span>Offline</span></button><button onclick="LiteHigh.queueView()">${I('q',20)}<span>${T('Fila','Queue')}</span></button></div>`;
-if(t.yt){const f=$('np-info').querySelector('.fav');if(f)f.remove();$('np-info').querySelectorAll('.np-act button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(/addPl|\.dl\(/.test(o))b.remove()})}
+if(t.yt){const f=$('np-info').querySelector('.fav');if(f)f.remove();$('np-info').querySelectorAll('.np-act button').forEach(b=>{const o=b.getAttribute('onclick')||'';if(/addPl|\.dl\(|\.lyr\(/.test(o))b.remove()})}
 paintLyr();paintCtl();tick();placeYT();setTimeout(placeYT,60);setTimeout(placeYT,450)}
 function paintLyr(){const b=$('np-lb'),t=S.cur;if(!b||!t)return;$('np-lh').textContent=T('Letra','Lyrics');b.innerHTML=S.lrc?S.lrc.map((x,i)=>`<p id="ll${i}">${esc(x.x)}</p>`).join(''):S.lyr?S.lyr.split('\n').map(x=>`<p class="st">${esc(x)||'&nbsp;'}</p>`).join(''):`<p>${t.has_lyrics?'…':T('O artista ainda não adicionou a letra.','The artist has not added lyrics yet.')}</p>`}
 const fm=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
@@ -10284,7 +10285,7 @@ return{open,close,view,go,side,find,play,pick,shuffleAll,jump,toggle,nx,np,seek,
 .lnw-slot{padding:2px 10px 12px;box-sizing:border-box;width:100%}
 .lnw-slot .bk2{--bk-surface:rgba(255,255,255,.06);--bk-text:#eef4fb;--bk-mut:rgba(200,220,240,.68);--bk-line:rgba(255,255,255,.13);--bk-tint:rgba(76,201,255,.12);--bk-acc:#4cc9ff;padding:0!important;margin:0!important;max-width:none!important;width:100%;display:block}
 #lh-root .lnw-slot .bk2{--bk-surface:var(--s1);--bk-text:var(--t);--bk-mut:var(--m);--bk-line:var(--l);--bk-acc:var(--a)}
-.lnw-slot .bk2-head{display:none}
+.lnw-slot .bk2-head,.lnw-slot .lpa-card{display:none!important}
 .lnw-slot .bk2-hero{padding:14px 12px 12px!important;margin:0!important}
 .lnw-slot .bk2-acts{gap:6px!important}
 .lnw-slot .bk2-acts button{padding:8px 4px!important;min-width:0}
@@ -10300,9 +10301,9 @@ return{open,close,view,go,side,find,play,pick,shuffleAll,jump,toggle,nx,np,seek,
 "use strict";
 if(window.LNWallet)return;
 var B={st:"load",bal:0,t:0,busy:null,obs:null,raf:0};
-function sb(){return window.supabaseClient}
+function sb(){try{return supabaseClient}catch(e){return null}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function en(){return !!(window.App&&App.lang==="en")}
+function en(){try{return App.lang==="en"}catch(e){return false}}
 function tx(p,e){return en()?e:p}
 function money(n){try{return App.fmt(Number(n)||0)}catch(e){return(Number(n)||0).toLocaleString("pt-MZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" MT"}}
 function refresh(force){
@@ -10330,7 +10331,7 @@ function card(kind){
   if(B.st==="none")return'<div class="bk2 lnw"><div class="lnw-note"><b>LitePay</b><br>'+tx("Ainda não tem carteira ativa.","You do not have an active wallet yet.")+'<br><button type="button" class="lnw-cta" onclick="LNWallet.main()">'+tx("Ativar LitePay","Activate LitePay")+'</button></div></div>';
   var h="";
   try{
-    h=LNUniv.hero({ctx:"user",label:tx("Saldo LitePay","LitePay balance"),balance:money(B.bal),sub:tx("A mesma carteira em todos os sistemas","The same wallet in every system"),qr:true,actions:[
+    h=LNUniv.hero({ctx:"user",label:tx("Saldo LitePay","LitePay balance"),balance:money(B.bal),sub:tx("Carteira única LITENET","One LITENET wallet"),qr:true,actions:[
       {icon:"down",label:tx("Depositar","Deposit"),on:"LNWallet.main()"},
       {icon:"send",label:tx("Transferir","Send"),on:"BankUI.transfer('user')"},
       {icon:"coins",label:"Crypto",on:"LitePayCrypto.open('user')"}]});

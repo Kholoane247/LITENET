@@ -10022,6 +10022,13 @@ body.lh-open #lns-fab,body.lh-open [id^="lns-"],body.lh-open #lcs-root,body.lh-o
 #lh-ytbox .vid .sh{position:absolute;inset:0;z-index:2;background:transparent;touch-action:none;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #lh-ytbox.full .yb-top{position:sticky;top:0;z-index:5;background:rgba(6,10,17,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 #lh-ytbox.full .vid{position:sticky;top:56px;z-index:4}
+
+#lh-ytbox[data-view=mus] .vid{position:fixed!important;left:-640px!important;top:0!important;width:320px!important;height:180px!important;min-height:0!important;opacity:0!important;pointer-events:none!important}
+#lh-ytbox #yb-ht{flex:none;color:inherit}
+#lh-ytbox #yb-ht.on{color:#ff5fa2}
+#lh-ytbox #yb-ht.on svg{fill:currentColor}
+#lh-ytbox [data-ht]{opacity:.6}
+#lh-ytbox [data-ht].on{opacity:1}
 `;
 function mount(){let r=$('lh-root');if(r)r.remove();if(!$('lh-css')){const s=document.createElement('style');s.id='lh-css';s.textContent=css;document.head.appendChild(s)}r=document.createElement('div');r.id='lh-root';r.dataset.th=S.theme;document.body.appendChild(r);{const yb=$('lh-ytbox');if(yb&&yb.classList.contains('mini'))r.classList.add('yt-mini')}document.body.style.overflow='hidden';return r}
 async function open(){mount();document.body.classList.add('lh-open');shell();dock();await Promise.all([refresh(),scanCache()]);await loadPls();paintSide();view('home');loadList(true);if(!S.hbT)S.hbT=setInterval(hb,60000);hb();redeemPends()}
@@ -10218,18 +10225,31 @@ b.innerHTML=`<div class="yb-bg" id="yb-bg"></div><div class="yb-in"><div class="
 <div class="yb-disc"><div class="lh-disc" id="yb-disc"></div></div>
 <div class="vid"><div id="lh-ytp"></div><div class="sh" aria-hidden="true"></div></div>
 <div class="yb-mini"><div class="t" onclick="LiteHigh.ytMode(true)"><b data-yt></b><small data-yc></small></div><button class="lh-ib" data-yp onclick="LiteHigh.ytToggle()" aria-label="${T('Tocar ou pausar','Play or pause')}"></button><button class="lh-ib" onclick="LiteHigh.ytStep(1)" aria-label="${T('Seguinte','Next')}">${solid('next',18)}</button><button class="lh-ib" onclick="LiteHigh.ytMode(true)" aria-label="${T('Ampliar','Expand')}">${chev('M6 15l6-6 6 6')}</button><button class="lh-ib" onclick="LiteHigh.ytClose()" aria-label="${T('Fechar','Close')}">${I('x',18)}</button></div>
-<div class="yb-body"><div class="yb-card"><div class="yb-title"><h2 data-yt></h2><small data-yc></small></div>
+<div class="yb-body"><div class="yb-card"><div class="yb-title" style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><h2 data-yt></h2><small data-yc></small></div><button class="lh-ib" id="yb-ht" onclick="LiteHigh.ytLike()" aria-label="Favorita"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button></div>
 <input class="lh-rg" id="yb-rg" type="range" min="0" max="1000" value="0" oninput="LiteHigh.ytScrub()" onchange="LiteHigh.ytSeek(this.value)" aria-label="${T('Posição','Position')}"><div class="yb-time"><span id="yb-c">0:00</span><span id="yb-d">0:00</span></div>
 <div class="yb-ctl"><button class="lh-ib" id="yb-sh" onclick="LiteHigh.ytShuf()" aria-label="${T('Aleatório','Shuffle')}">${svgS}</button><button class="lh-ib" onclick="LiteHigh.ytStep(-1)" aria-label="${T('Anterior','Previous')}">${solid('prev',28)}</button><button class="lh-ib big" data-yp onclick="LiteHigh.ytToggle()" aria-label="${T('Tocar ou pausar','Play or pause')}"></button><button class="lh-ib" onclick="LiteHigh.ytStep(1)" aria-label="${T('Seguinte','Next')}">${solid('next',28)}</button><button class="lh-ib" id="yb-rp" onclick="LiteHigh.ytRep()" aria-label="${T('Repetir','Repeat')}">${svgR}<b class="one">1</b></button></div>
 </div>
+<div class="yb-card"><div style="display:flex;gap:16px;margin-bottom:8px"><h3 data-ht="hist" class="on" onclick="LiteHigh.ytTab('hist')" style="cursor:pointer">${T('Histórico','History')}</h3><h3 data-ht="top" onclick="LiteHigh.ytTab('top')" style="cursor:pointer">${T('Mais gostadas','Most liked')}</h3></div><div id="yb-hl"></div></div>
 <div class="yb-card"><h3>${T('A seguir','Up next')}</h3><div id="yb-q"></div></div></div></div>`;
 ytHost().appendChild(b);ytPaint();clearInterval(YT.iv);YT.iv=setInterval(ytTick,500);return b}
 function ytMode(full){const b=$('lh-ytbox')||ytBox();b.classList.toggle('full',full);b.classList.toggle('mini',!full);{const rr=$('lh-root');if(rr)rr.classList.toggle('yt-mini',!full)}}
 function ytView(v){S.ytv=v;ytPaint()}
 function ytPaint(){const b=$('lh-ytbox'),v=YT.list[YT.i];if(!b)return;const m=S.ytv||'mus';b.dataset.view=m;b.classList.toggle('playing',!!YT.playing);b.querySelectorAll('[data-v]').forEach(e=>e.classList.toggle('on',e.dataset.v===m));b.querySelectorAll('[data-yp]').forEach(e=>e.innerHTML=solid(YT.playing?'pause':'play',e.classList.contains('big')?30:20));
-$('yb-sh').classList.toggle('on',!!YT.shuf);const r=$('yb-rp');r.classList.toggle('on',YT.rep>0);r.classList.toggle('r1',YT.rep===2);if(!v)return;
+$('yb-sh').classList.toggle('on',!!YT.shuf);ytLib();const r=$('yb-rp');r.classList.toggle('on',YT.rep>0);r.classList.toggle('r1',YT.rep===2);if(!v)return;
 b.querySelectorAll('[data-yt]').forEach(e=>e.textContent=v.title);b.querySelectorAll('[data-yc]').forEach(e=>e.textContent=v.channel);const cv=v.thumb?`url("${v.thumb.replace(/"/g,'%22')}")`:'none';$('yb-bg').style.backgroundImage=cv;$('yb-disc').style.backgroundImage=cv;
 $('yb-q').innerHTML=YT.list.map((x,i)=>`<div class="lh-ytr ${i===YT.i?'on':''}" onclick="LiteHigh.ytGo(${i})"><img src="${esc(x.thumb||'')}" alt="" loading="lazy"><div><b>${esc(x.title)}</b><small>${esc(x.channel)}</small></div></div>`).join('')}
+/* ---- histórico, favoritas e mais gostadas (YouTube) ---- */
+const YH={get(){try{return JSON.parse(localStorage.getItem('lh_yt')||'{}')}catch(e){return{}}},put(o){try{localStorage.setItem('lh_yt',JSON.stringify(o))}catch(e){}}};
+function ytItem(d,v){d.items=d.items||{};return d.items[v.id]||(d.items[v.id]={id:v.id,title:v.title||'',channel:v.channel||'',thumb:v.thumb||'',plays:0,liked:false})}
+function ytRec(){const v=YT.list[YT.i];if(!v||YT.rec===v.id)return;YT.rec=v.id;const d=YH.get(),x=ytItem(d,v);x.plays=(x.plays||0)+1;x.last=Date.now();YH.put(d);ytLib()}
+function ytLike(){const v=YT.list[YT.i];if(!v)return;const d=YH.get(),x=ytItem(d,v);x.liked=!x.liked;x.likedAt=Date.now();YH.put(d);ytLib();toast(x.liked?T('Guardada nas favoritas','Added to favourites'):T('Removida das favoritas','Removed from favourites'),'info')}
+function ytTab(t){S.yht=t;ytLib()}
+function ytFrom(id){const l=YT.hl||[],i=l.findIndex(x=>x.id===id);if(i<0)return;YT.list=l.slice();ytLoad(i)}
+function ytLib(){const v=YT.list[YT.i],d=YH.get(),it=d.items||{},h=$('yb-ht');if(h)h.classList.toggle('on',!!(v&&it[v.id]&&it[v.id].liked));
+const box=$('yb-hl');if(!box)return;const tab=S.yht||'hist';let a=Object.values(it);
+if(tab==='top')a=a.filter(x=>x.liked).sort((x,y)=>(y.plays||0)-(x.plays||0)||(y.likedAt||0)-(x.likedAt||0));else a=a.filter(x=>x.last).sort((x,y)=>(y.last||0)-(x.last||0));
+a=a.slice(0,30);YT.hl=a;document.querySelectorAll('#lh-ytbox [data-ht]').forEach(b=>b.classList.toggle('on',b.dataset.ht===tab));
+box.innerHTML=a.length?a.map(x=>`<div class="lh-ytr" onclick="LiteHigh.ytFrom('${esc(x.id)}')"><img src="${esc(x.thumb)}" alt=""><div><b>${esc(x.title)}</b><small>${esc(x.channel)} · ${x.plays||0}×${x.liked?' ♥':''}</small></div></div>`).join(''):`<p class="lh-empty">${tab==='top'?T('Ainda sem favoritas. Toca no coração.','No favourites yet. Tap the heart.'):T('Ainda sem histórico.','No history yet.')}</p>`}
 function ytTick(){if(!YT.ready||YT.scrub||!$('lh-ytbox'))return;try{const c=YT.p.getCurrentTime()||0,d=YT.p.getDuration()||0,f=d?c/d:0,r=$('yb-rg');r.value=f*1000;r.style.setProperty('--p',f*100+'%');$('yb-c').textContent=fm(c);$('yb-d').textContent=fm(d)}catch(e){}}
 const ytScrub=()=>{YT.scrub=true};
 function ytSeek(v){YT.scrub=false;try{YT.p.seekTo(v/1000*YT.p.getDuration(),true)}catch(e){}}
@@ -10239,13 +10259,13 @@ function ytRep(){YT.rep=(YT.rep+1)%3;ytPaint()}
 function ytNextIndex(d){const n=YT.list.length;if(YT.shuf&&n>1){let j;do j=Math.floor(Math.random()*n);while(j===YT.i);return j}return (YT.i+d+n)%n}
 const ytStep=d=>ytLoad(ytNextIndex(d)),ytGo=i=>ytLoad(i);
 function ytEnded(){if(YT.rep===2){YT.p.seekTo(0,true);YT.p.playVideo();return}if(YT.rep===0&&!YT.shuf&&YT.i===YT.list.length-1)return;ytStep(1)}
-async function ytLoad(i){const n=YT.list.length;if(!n)return;YT.i=(i+n)%n;au.pause();ytBox();ytPaint();ytMeta();
+async function ytLoad(i){const n=YT.list.length;if(!n)return;YT.i=(i+n)%n;YT.rec=null;au.pause();ytBox();ytPaint();ytMeta();
 try{await ytApi()}catch(e){ytClose();return toast(T('O leitor do YouTube não carregou. Verifica a internet.','The YouTube player did not load. Check your connection.'),'warn')}
 if(!$('lh-ytp'))return;const cur=YT.list[YT.i];
 if(YT.p){if(YT.ready)YT.p.loadVideoById(cur.id);return}
 YT.ready=false;YT.p=new window.YT.Player('lh-ytp',{width:'100%',height:'100%',videoId:cur.id,playerVars:{autoplay:1,playsinline:1,rel:0,controls:0,disablekb:1,fs:0,iv_load_policy:3,modestbranding:1},events:{
 onReady:e=>{YT.ready=true;const w=YT.list[YT.i];if(w.id!==cur.id)e.target.loadVideoById(w.id);else e.target.playVideo()},
-onStateChange:e=>{YT.playing=e.data===1;ytPaint();ytMs(e.data);if(e.data===1){YT.errs=0;au.pause()}if(e.data===0)ytEnded()},
+onStateChange:e=>{YT.playing=e.data===1;ytPaint();ytMs(e.data);if(e.data===1)ytRec();if(e.data===1){YT.errs=0;au.pause()}if(e.data===0)ytEnded()},
 onError:()=>{if(++YT.errs<Math.min(5,YT.list.length))ytStep(1);else toast(T('Este vídeo não pode ser tocado aqui.','This video cannot be played here.'),'warn')}}})}
 function ytClose(){clearInterval(YT.iv);try{if(YT.p)YT.p.destroy()}catch(e){}YT.p=null;YT.ready=false;YT.playing=false;YT.list=[];const b=$('lh-ytbox');if(b)b.remove();const r=$('lh-root');if(r)r.classList.remove('yt-mini')}
 au.addEventListener('play',()=>{if($('lh-ytbox'))ytClose()});
@@ -10347,7 +10367,7 @@ const theme=()=>{S.theme=S.theme==='dark'?'light':'dark';localStorage.setItem('l
 const lang=()=>{try{App.setLang(L()==='en'?'pt':'en')}catch(e){}setTimeout(()=>view(S.view,S.artist&&S.artist.handle),50)};
 redeemPends();
 window.addEventListener('load',()=>{const m=location.hash.match(/^#litehigh\/([a-z0-9_]+)/);if(m)setTimeout(async()=>{await open();view('artist',m[1])},900)});
-return{ytPick,ytStep,ytClose,ytGo,ytMode,ytToggle,ytShuf,ytRep,ytScrub,ytSeek,ytView,open,close,view,go,side,find,play,pick,shuffleAll,jump,toggle,nx,np,seek,scrub,like,follow,sort,more,shuf,rep,vol,queueView,lyr,lyrFocus,setPm,freeInfo,setMode,likeCur,typing,clearQ,libTab,openLib,newPl,delPl,rmPl,addPl,doAddPl,mclose,login,auth,me,out,profileForm,saveProfile,tip,tipNow,tipNext,tipBack:tipAmount,amt,amtIn,buy,pm,doPay,dl,cash,addTrack,delTrack,theme,lang,t:toast,mt,get pay(){return S.pay},}
+return{ytLike,ytTab,ytFrom,ytPick,ytStep,ytClose,ytGo,ytMode,ytToggle,ytShuf,ytRep,ytScrub,ytSeek,ytView,open,close,view,go,side,find,play,pick,shuffleAll,jump,toggle,nx,np,seek,scrub,like,follow,sort,more,shuf,rep,vol,queueView,lyr,lyrFocus,setPm,freeInfo,setMode,likeCur,typing,clearQ,libTab,openLib,newPl,delPl,rmPl,addPl,doAddPl,mclose,login,auth,me,out,profileForm,saveProfile,tip,tipNow,tipNext,tipBack:tipAmount,amt,amtIn,buy,pm,doPay,dl,cash,addTrack,delTrack,theme,lang,t:toast,mt,get pay(){return S.pay},}
 })();
 
 </script>

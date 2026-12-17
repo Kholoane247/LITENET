@@ -10029,6 +10029,15 @@ body.lh-open #lns-fab,body.lh-open [id^="lns-"],body.lh-open #lcs-root,body.lh-o
 #lh-ytbox #yb-ht.on svg{fill:currentColor}
 #lh-ytbox [data-ht]{opacity:.6}
 #lh-ytbox [data-ht].on{opacity:1}
+
+/* ---- correção: contentor do leitor transparente (não tapa a app) + leitor em vidro ---- */
+#lh-yth,#lh-yth[data-th]{background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;overflow:visible!important;display:block!important;pointer-events:none!important}
+#lh-yth:empty{display:none!important}
+#lh-yth>#lh-ytbox{pointer-events:auto}
+#lh-ytbox.full{background:rgba(8,14,26,.46)!important;backdrop-filter:blur(38px) saturate(190%);-webkit-backdrop-filter:blur(38px) saturate(190%)}
+#lh-ytbox.full .yb-top{background:rgba(255,255,255,.05)!important;border-bottom:1px solid rgba(255,255,255,.10);backdrop-filter:blur(20px) saturate(180%)!important;-webkit-backdrop-filter:blur(20px) saturate(180%)!important}
+#lh-ytbox .yb-top .lh-ib{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);border-radius:50%;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#lh-ytbox .yb-bg{opacity:.75}
 `;
 function mount(){let r=$('lh-root');if(r)r.remove();if(!$('lh-css')){const s=document.createElement('style');s.id='lh-css';s.textContent=css;document.head.appendChild(s)}r=document.createElement('div');r.id='lh-root';r.dataset.th=S.theme;document.body.appendChild(r);{const yb=$('lh-ytbox');if(yb&&yb.classList.contains('mini'))r.classList.add('yt-mini')}document.body.style.overflow='hidden';return r}
 async function open(){mount();document.body.classList.add('lh-open');shell();dock();await Promise.all([refresh(),scanCache()]);await loadPls();paintSide();view('home');loadList(true);if(!S.hbT)S.hbT=setInterval(hb,60000);hb();redeemPends()}
@@ -10056,7 +10065,7 @@ const typing=v=>{$('lh-ts').classList.toggle('has',!!v);clearTimeout(qt);qt=setT
 const find=(v,now)=>{clearTimeout(qt);YT.now=true;S.q=v.trim();side(false);view('search',null,true)};
 const clearQ=()=>{const q=$('lh-sq');q.value='';S.q='';$('lh-ts').classList.remove('has');q.focus();if(S.view==='search')view('search',null,true)};
 async function loadPls(){if(!S.me.auth){S.pls=[];return}S.pls=(await rpc('lh_pl_list')).data||[]}
-async function view(v,arg,keep){S.view=v;if(!keep&&v!=='artist'&&v!=='playlist')await loadPls();paintSide();const m=$('lh-main');if(m&&!keep)m.scrollTop=0;
+async function view(v,arg,keep){if(v==='artist'&&!arg)return;S.view=v;if(!keep&&v!=='artist'&&v!=='playlist')await loadPls();paintSide();const m=$('lh-main');if(m&&!keep)m.scrollTop=0;
 if(v==='home')renderHome();else if(v==='search')await renderSearch();else if(v==='library')await renderLib();else if(v==='plans')renderPlans();else if(v==='wallet')await renderWallet();else if(v==='studio')await renderStudio();else if(v==='artist')await renderArtist(arg);else if(v==='playlist')await renderPlaylist(arg)}
 const cvu=t=>t.cover_url||(t.cover_path?pub(t.cover_path):'');const cvh=(t,c)=>cvu(t)?`<img class="${c||'lh-cov'}" src="${esc(cvu(t))}" alt="">`:`<span class="${c||'lh-cov'}"></span>`;
 function row(t,i,key,extra){const a=t.artist;return `<div class="lh-row" onclick="LiteHigh.pick('${key}',${i})">${cvh(t)}<div class="t"><b>${esc(t.title)}</b><small onclick="event.stopPropagation();LiteHigh.view('artist','${esc(a.handle)}')">${esc(a.name)} ${seal(a.seal,14)}${t.plays!=null?' · '+Number(t.plays)+' ▶':''}</small></div>${extra?`<span class="x">${esc(extra)}</span>`:''}<button class="lh-ib" onclick="event.stopPropagation();LiteHigh.addPl('${t.id}')" aria-label="playlist">${I('plus',17)}</button><button class="lh-ib ${t.liked?'on':''}" onclick="event.stopPropagation();LiteHigh.like('${t.id}',this)" aria-label="${T('Favorita','Favourite')}">${I('star',17)}</button></div>`}
@@ -10073,7 +10082,7 @@ async function renderArtist(h){const r=await rpc('lh_artist',{p_handle:h});if(r.
 $('lh-w').innerHTML=`<div class="lh-hd" style="${a.cover_path?`background-image:url('${esc(pub(a.cover_path))}')`:''}"></div><div class="lh-ph">${av(a.avatar_path,a.name)}<div style="flex:1;min-width:180px"><h2 style="margin:0;display:flex;gap:8px;align-items:center">${esc(a.name)} ${seal(a.seal,22)}</h2><small style="color:var(--m)"><span class="${a.online?'lh-on':'lh-off'}"></span> ${a.online?'Online':'Offline'} · @${esc(a.handle)} · ${a.followers} ${T('seguidores','followers')} · ${a.plays} ▶</small></div>${a.is_me?'':`<button class="lh-btn g" onclick="LiteHigh.follow('${a.id}')">${a.following?T('A seguir','Following'):T('Seguir','Follow')}</button><button class="lh-btn" onclick="LiteHigh.tip('${a.id}','${esc(a.name)}')">${I('gift',16)}${T('Enviar mimo','Send a tip')}</button>`}<button class="lh-btn g" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(link)}');LiteHigh.t(T('Link copiado','Link copied'))">${T('Partilhar','Share')}</button></div>
 ${a.bio?`<div class="lh-card">${esc(a.bio)}</div>`:''}<div class="lh-card">${f.map((t,i)=>row(t,i,'artist')).join('')||'—'}</div>${a.wall.length?`<h3>${T('Mimos recentes','Recent tips')}</h3><div class="lh-card">${a.wall.map(w=>`<div style="padding:6px 0"><b>${esc(w.name)}</b> · ${mt(w.amount)}${w.message?`<br><small style="color:var(--m)">“${esc(w.message)}”</small>`:''}</div>`).join('')}</div>`:''}`}
 const follow=async id=>{const r=await rpc('lh_toggle_follow',{p_artist:id});if(r.error){return authOr(r.error)}view('artist',S.artist.handle)};
-const like=async(id,btn)=>{const r=await rpc('lh_toggle_like',{p_track:id});if(r.error)return authOr(r.error);Object.values(S.lists).concat([S.list,S.queue||[]]).forEach(l=>l.forEach(t=>{if(t.id===id){t.liked=r.data.liked;t.likes=r.data.likes}}));if(btn)btn.classList.toggle('on',r.data.liked);paintCtl()};
+const like=async(id,btn)=>{if(String(id).startsWith('jm_')){let on=null;Object.values(S.lists||{}).concat([S.list,S.queue||[]]).forEach(l=>(l||[]).forEach(t=>{if(t&&t.id===id){if(on===null)on=!t.liked;t.liked=on}}));if(btn)btn.classList.toggle('on',!!on);paintCtl();return}const r=await rpc('lh_toggle_like',{p_track:id});if(r.error)return authOr(r.error);Object.values(S.lists).concat([S.list,S.queue||[]]).forEach(l=>l.forEach(t=>{if(t.id===id){t.liked=r.data.liked;t.likes=r.data.likes}}));if(btn)btn.classList.toggle('on',r.data.liked);paintCtl()};
 const authOr=e=>{if(String(e.message||'').includes('AUTH_REQUIRED'))login();else toast(err(e),'warn')};
 function modal(h){const o=document.createElement('div');o.className='lh-ov';o.id='lh-ov';o.innerHTML=`<div class="lh-md">${h}</div>`;$('lh-root').appendChild(o);o.addEventListener('click',e=>{if(e.target===o)o.remove()})}
 const mclose=()=>{const o=$('lh-ov');if(o)o.remove()};
@@ -10089,8 +10098,8 @@ async function saveProfile(){const b=$('pf-s');b.disabled=true;try{const o={role
 S.shuf=false;S.rep=0;S.mode='audio';S.order=[];S.pos=0;S.cache=new Set();S.lists={};S.errs=0;
 const playing=()=>!au.paused,ctime=()=>au.currentTime||0,cdur=()=>isFinite(au.duration)&&au.duration?au.duration:(S.cur&&S.cur.duration_s)||0;
 const tok=()=>{let t=localStorage.getItem('lh_tok');if(!t){t=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('lh_tok',t)}return t};
-function recents(){try{return JSON.parse(localStorage.getItem('lh_recent')||'[]').filter(x=>x&&x.audio_path)}catch(e){return[]}}
-function pushRecent(t){try{const all=recents(),old=all.find(x=>x.id===t.id),r=all.filter(x=>x.id!==t.id);r.unshift({id:t.id,title:t.title,cover_path:t.cover_path,audio_path:t.audio_path,video_path:t.video_path,has_lyrics:t.has_lyrics,artist:t.artist,duration_s:t.duration_s,liked:t.liked,my_plays:(old&&old.my_plays||0)+1,last_at:Date.now()});localStorage.setItem('lh_recent',JSON.stringify(r.slice(0,60)))}catch(e){}}
+function recents(){try{return JSON.parse(localStorage.getItem('lh_recent')||'[]').filter(x=>x&&(x.audio_path||x.audio_url))}catch(e){return[]}}
+function pushRecent(t){try{const all=recents(),old=all.find(x=>x.id===t.id),r=all.filter(x=>x.id!==t.id);r.unshift({id:t.id,title:t.title,cover_path:t.cover_path,audio_path:t.audio_path,audio_url:t.audio_url,ext:t.ext,cover_url:t.cover_url,video_path:t.video_path,has_lyrics:t.has_lyrics,artist:t.artist,duration_s:t.duration_s,liked:t.liked,my_plays:(old&&old.my_plays||0)+1,last_at:Date.now()});localStorage.setItem('lh_recent',JSON.stringify(r.slice(0,60)))}catch(e){}}
 async function scanCache(){try{const c=await caches.open('lh-offline');S.cache=new Set((await c.keys()).map(r=>r.url))}catch(e){}}
 function shuffled(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function buildOrder(i){const n=(S.queue||[]).length,all=[...Array(n).keys()];if(S.shuf){S.order=[i,...shuffled(all.filter(x=>x!==i))];S.pos=0}else{S.order=all;S.pos=i}}
@@ -10099,10 +10108,10 @@ function pick(key,i){play(i,S.lists[key]||[])}
 function shuffleAll(key){const l=S.lists[key]||[];if(!l.length)return toast(T('Ainda não há músicas aqui.','No songs here yet.'),'info');S.shuf=true;play(Math.floor(Math.random()*l.length),l);paintCtl()}
 /* o src é definido de forma síncrona para a próxima música arrancar mesmo com o ecrã bloqueado */
 function load(i){const t=(S.queue||[])[i];if(!t)return;S.qi=i;S.cur=t;S.lyr=null;S.lrc=null;S.lk=-1;
-const src=pub(t.audio_path),seq=S.seq=(S.seq||0)+1,go=u=>{if(seq!==S.seq)return;if(S.blob){URL.revokeObjectURL(S.blob);S.blob=null}if(u!==src)S.blob=u;au.src=u;au.play().catch(()=>{paintCtl()})};
+const src=t.audio_url||pub(t.audio_path),seq=S.seq=(S.seq||0)+1,go=u=>{if(seq!==S.seq)return;if(S.blob){URL.revokeObjectURL(S.blob);S.blob=null}if(u!==src)S.blob=u;au.src=u;au.play().catch(()=>{paintCtl()})};
 au.loop=S.rep===2;
 if(S.cache.has(src))caches.open('lh-offline').then(c=>c.match(src)).then(async h=>go(h?URL.createObjectURL(await h.blob()):src)).catch(()=>go(src));else go(src);
-pushRecent(t);rpc('lh_record_play',{p_track:t.id,p_tok:tok()}).then(()=>{},()=>{});
+pushRecent(t);if(!t.ext)rpc('lh_record_play',{p_track:t.id,p_tok:tok()}).then(()=>{},()=>{});
 if(!hasVid(t))S.mode='audio';
 if(t.has_lyrics)rpc('lh_lyrics',{p_id:t.id}).then(r=>{if(S.cur&&S.cur.id===t.id){S.lyr=r.data||'';S.lrc=lrcParse(S.lyr);paintLyr()}});
 meta(t);dock();const n=$('lh-np');if(n&&n.classList.contains('on'))paintNp()}
@@ -10116,7 +10125,7 @@ function shuf(){S.shuf=!S.shuf;if(S.cur)buildOrder(S.qi);paintCtl();toast(S.shuf
 function rep(){S.rep=(S.rep+1)%3;au.loop=S.rep===2;paintCtl();toast([T('Repetição desligada','Repeat off'),T('A repetir a lista','Repeating the list'),T('A repetir esta música','Repeating this song')][S.rep],'info')}
 const vol=v=>{S.vol=+v;au.volume=S.vol/100};
 /* ---- controlos do telemóvel (ecrã bloqueado / notificações) ---- */
-function meta(t){if(!('mediaSession' in navigator))return;try{const art=cvu(t)||(t.artist.avatar_path?pub(t.artist.avatar_path):'');navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist.name,album:t.album||'LITEHIGH',artwork:art?[{src:art,sizes:'512x512'}]:[]})}catch(e){}}
+function meta(t){if(!('mediaSession' in navigator))return;try{const art=cvu(t)||(t.artist.avatar_path?pub(t.artist.avatar_path):'');navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist.name,album:t.album||'LITEHIGH',artwork:lhArt(art)})}catch(e){}}
 function msPos(){try{const d=au.duration;if(isFinite(d)&&d>0)navigator.mediaSession.setPositionState({duration:d,position:Math.min(au.currentTime,d),playbackRate:au.playbackRate||1})}catch(e){}}
 if('mediaSession' in navigator){[['play',()=>au.play().catch(()=>{})],['pause',()=>au.pause()],['previoustrack',()=>nx(-1)],['nexttrack',()=>nx(1)],['seekto',e=>{if(e.seekTime!=null){au.currentTime=e.seekTime;msPos()}}],['stop',()=>{au.pause();au.currentTime=0}]].forEach(a=>{try{navigator.mediaSession.setActionHandler(a[0],a[1])}catch(e){}})}
 /* ---- mini leitor ---- */
@@ -10171,8 +10180,8 @@ au.addEventListener('ended',()=>nx(1,true));
 au.addEventListener('error',()=>{if(!S.cur||!au.getAttribute('src'))return;toast(T('Não foi possível tocar esta música.','Could not play this song.'),'warn');if(++S.errs<(S.queue||[]).length)nx(1,true)});
 function queueView(){const l=S.queue||[],ord=S.shuf?S.order:l.map((_,i)=>i);sheet(T('A seguir','Up next'),ord.map(i=>{const t=l[i];return `<div class="lh-row ${i===S.qi?'now':''}" onclick="LiteHigh.mclose();LiteHigh.jump(${i})">${cvh(t)}<div class="t"><b>${esc(t.title)}</b><small>${esc(t.artist.name)}</small></div></div>`}).join('')||'—')}
 function jump(i){if(S.shuf)S.pos=S.order.indexOf(i);else S.pos=i;load(i)}
-async function likeCur(){const t=S.cur;if(!t)return;const r=await rpc('lh_toggle_like',{p_track:t.id});if(r.error)return authOr(r.error);t.liked=r.data.liked;t.likes=r.data.likes;paintCtl();toast(t.liked?T('Guardada nas favoritas','Added to favourites'):T('Removida das favoritas','Removed from favourites'),'info')}
-async function dl(id){if(!S.me.auth)return login();const r=await rpc('lh_register_download',{p_track:id});if(r.error){if(/PLAN_REQUIRED|DOWNLOAD_LIMIT/.test(r.error.message)){return planNudge(r.error)}return toast(err(r.error),'warn')}const t=(S.queue||[]).concat(S.list).find(x=>x.id===id)||S.cur;try{const c=await caches.open('lh-offline');await c.add(pub(t.audio_path));await scanCache();toast(T('Guardada para ouvir offline.','Saved for offline listening.'))}catch(e){toast(T('Registada, mas o dispositivo não guardou o ficheiro.','Registered, but device could not store the file.'),'warn')}}
+async function likeCur(){const t=S.cur;if(!t)return;if(t.ext){t.liked=!t.liked;paintCtl();toast(t.liked?T('Guardada nas favoritas','Added to favourites'):T('Removida das favoritas','Removed from favourites'),'info');return}const r=await rpc('lh_toggle_like',{p_track:t.id});if(r.error)return authOr(r.error);t.liked=r.data.liked;t.likes=r.data.likes;paintCtl();toast(t.liked?T('Guardada nas favoritas','Added to favourites'):T('Removida das favoritas','Removed from favourites'),'info')}
+async function dl(id){if(String(id).startsWith('jm_'))return toast(T('Descarga não disponível para músicas do Jamendo.','Download not available for Jamendo tracks.'),'info');if(!S.me.auth)return login();const r=await rpc('lh_register_download',{p_track:id});if(r.error){if(/PLAN_REQUIRED|DOWNLOAD_LIMIT/.test(r.error.message)){return planNudge(r.error)}return toast(err(r.error),'warn')}const t=(S.queue||[]).concat(S.list).find(x=>x.id===id)||S.cur;try{const c=await caches.open('lh-offline');await c.add(pub(t.audio_path));await scanCache();toast(T('Guardada para ouvir offline.','Saved for offline listening.'))}catch(e){toast(T('Registada, mas o dispositivo não guardou o ficheiro.','Registered, but device could not store the file.'),'warn')}}
 /* ---- biblioteca: favoritas, histórico, mais ouvidas ---- */
 S.libTab='history';
 const libTab=k=>{S.libTab=k;renderLib()};
@@ -10269,6 +10278,24 @@ onStateChange:e=>{YT.playing=e.data===1;ytPaint();ytMs(e.data);if(e.data===1)ytR
 onError:()=>{if(++YT.errs<Math.min(5,YT.list.length))ytStep(1);else toast(T('Este vídeo não pode ser tocado aqui.','This video cannot be played here.'),'warn')}}})}
 function ytClose(){clearInterval(YT.iv);try{if(YT.p)YT.p.destroy()}catch(e){}YT.p=null;YT.ready=false;YT.playing=false;YT.list=[];const b=$('lh-ytbox');if(b)b.remove();const r=$('lh-root');if(r)r.classList.remove('yt-mini')}
 au.addEventListener('play',()=>{if($('lh-ytbox'))ytClose()});
+/* ---- painel de controlo do telemóvel (Huawei/Android): capa em vários tamanhos + estado sempre atualizado ---- */
+let _lhi=null;function lhIcon(){if(_lhi!==null)return _lhi;try{const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,512,512);g.addColorStop(0,'#0d2a4a');g.addColorStop(1,'#3db8ff');x.fillStyle=g;x.fillRect(0,0,512,512);x.fillStyle='#fff';x.font='bold 190px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('LH',256,270);_lhi=c.toDataURL('image/png')}catch(e){_lhi=''}return _lhi}
+function lhArt(a){const src=a||lhIcon();if(!src)return[];return [96,128,192,256,384,512].map(z=>({src,sizes:z+'x'+z}))}
+document.addEventListener('visibilitychange',()=>{try{if(!('mediaSession' in navigator))return;if($('lh-ytbox')){ytMeta();return}if(S.cur){meta(S.cur);navigator.mediaSession.playbackState=au.paused?'paused':'playing';msPos()}}catch(e){}});
+au.addEventListener('play',()=>{try{if(S.cur&&!$('lh-ytbox'))meta(S.cur)}catch(e){}});
+/* ---- JAMENDO: música livre que toca no próprio leitor (continua com o ecrã bloqueado e no painel do telemóvel) ----
+   Chave grátis em https://devportal.jamendo.com (client_id). Cola-a aqui: */
+const JM_ID='';
+const JM={t:null,seq:0,cache:{}};
+const jmTrack=r=>({id:'jm_'+r.id,ext:'jamendo',title:r.name||'',artist:{id:null,name:r.artist_name||'Jamendo',handle:'',seal:null},cover_url:r.image||'',audio_url:r.audio||'',duration_s:r.duration||0,album:r.album_name||'Jamendo',liked:false});
+function jmShow(items){const box=$('lh-jm');if(!box)return;S.lists=S.lists||{};S.lists.jm=items;box.innerHTML=items.length?`<div style="font-size:12px;color:var(--m);margin:0 0 6px;letter-spacing:.06em;text-transform:uppercase">Jamendo · ${T('toca em segundo plano','plays in background')}</div>`+items.map((t,i)=>`<div class="lh-row" onclick="LiteHigh.jmPick(${i})">${cvh(t)}<div class="t"><b>${esc(t.title)}</b><small>${esc(t.artist.name)} · Jamendo</small></div><button class="lh-ib ${t.liked?'on':''}" onclick="event.stopPropagation();LiteHigh.like('${t.id}',this)" aria-label="${T('Favorita','Favourite')}">${I('star',17)}</button></div>`).join(''):''}
+function jmPick(i){const l=(S.lists&&S.lists.jm)||[];if(!l[i])return;au.pause();if($('lh-ytbox'))ytClose();play(i,l)}
+function jmSearch(q){clearTimeout(JM.t);const n=++JM.seq,box=$('lh-jm');if(!box)return;q=String(q||'').trim();
+if(q.length<3||ytIdFrom(q)){box.innerHTML='';return}
+if(!JM_ID){box.innerHTML=ytMsg(T('Jamendo: falta colar a chave (client_id) no código.','Jamendo: the client_id key is missing in the code.'));return}
+if(JM.cache[q]){jmShow(JM.cache[q]);return}
+box.innerHTML=ytMsg(T('A pesquisar no Jamendo…','Searching Jamendo…'));
+JM.t=setTimeout(async()=>{try{const u='https://api.jamendo.com/v3.0/tracks/?client_id='+encodeURIComponent(JM_ID)+'&format=json&limit=15&audioformat=mp32&imagesize=200&search='+encodeURIComponent(q);const r=await fetch(u),d=await r.json();if(n!==JM.seq||!$('lh-jm'))return;if(!d.headers||d.headers.status!=='success')throw new Error('jm');const items=(d.results||[]).filter(x=>x.audio).map(jmTrack);JM.cache[q]=items;jmShow(items);if(!items.length)$('lh-jm').innerHTML=ytMsg(T('Nada encontrado no Jamendo.','Nothing found on Jamendo.'))}catch(e){if(n===JM.seq&&$('lh-jm'))$('lh-jm').innerHTML=ytMsg(T('Não foi possível pesquisar no Jamendo agora.','Could not search Jamendo right now.'))}},550)}
 /* ---- leitor YouTube persistente: vive fora do #lh-root, por isso sair do LITEHIGH não o destrói ---- */
 function ytHost(){let h=$('lh-yth');if(!h){h=document.createElement('div');h.id='lh-yth';document.body.appendChild(h)}h.dataset.th=S.theme;return h}
 function ytMeta(){if(!('mediaSession' in navigator))return;const v=YT.list[YT.i];if(!v)return;try{navigator.mediaSession.metadata=new MediaMetadata({title:v.title||'',artist:v.channel||'YouTube',album:'LITEHIGH',artwork:v.thumb?[{src:v.thumb,sizes:'320x180',type:'image/jpeg'}]:[]})}catch(e){}}
@@ -10281,7 +10308,7 @@ Object.keys(H).forEach(k=>{try{navigator.mediaSession.setActionHandler(k,H[k])}c
 function planNudge(e){let last=0;try{last=+localStorage.getItem('lh_nudge')||0}catch(x){}const now=Date.now();if(now-last>6*3600*1000){try{localStorage.setItem('lh_nudge',String(now))}catch(x){}toast(err(e)+' '+T('Vê os Planos no menu quando quiseres.','See Plans in the menu whenever you like.'),'info')}else toast(T('Disponível nos planos pagos.','Available on paid plans.'),'info')}
 async function renderSearch(){const q=S.q;$('lh-w').innerHTML=`<div class="lh-h"><h2>${q?T('Resultados para ','Results for ')+esc(q):T('Pesquisar','Search')}</h2></div><div id="lh-sr"><div style="color:var(--m)">…</div></div>`;if(!q){$('lh-sr').innerHTML='';return}
 const loc=(await rpc('lh_feed',{p_q:q,p_limit:30})).data||[],ar=(await rpc('lh_artists',{p_q:q,p_limit:6})).data||[];if(S.q!==q||!$('lh-sr'))return;S.lists.search=loc;
-$('lh-sr').innerHTML=`${ar.length?`<div class="lh-shelf" style="margin-bottom:10px">${ar.map(a=>`<div class="lh-tc rd" onclick="LiteHigh.go('artist','${esc(a.handle)}')">${av(a.avatar_path,a.name,'im')}<b>${esc(a.name)} ${seal(a.seal,14)}</b><small>${T('Artista','Artist')}</small></div>`).join('')}</div>`:''}${loc.length?`<div class="lh-card">${loc.map((t,i)=>row(t,i,'search')).join('')}</div>`:''}<div class="lh-card" id="lh-yt" style="margin-top:10px"></div>`;ytSearch(q)}
+$('lh-sr').innerHTML=`${ar.length?`<div class="lh-shelf" style="margin-bottom:10px">${ar.map(a=>`<div class="lh-tc rd" onclick="LiteHigh.go('artist','${esc(a.handle)}')">${av(a.avatar_path,a.name,'im')}<b>${esc(a.name)} ${seal(a.seal,14)}</b><small>${T('Artista','Artist')}</small></div>`).join('')}</div>`:''}${loc.length?`<div class="lh-card">${loc.map((t,i)=>row(t,i,'search')).join('')}</div>`:''}<div class="lh-card" id="lh-jm" style="margin-top:10px"></div><div class="lh-card" id="lh-yt" style="margin-top:10px"></div>`;ytSearch(q);jmSearch(q)}
 S.pm=1;
 const CK='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>',NO='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg>';
 const planPrice=(p,M)=>{const c=S.cfg,d=M===12?c.disc.m12:M===3?c.disc.m3:0;return Math.round(c.plans[p]*M*(1-d/100)*100)/100};
@@ -10323,7 +10350,7 @@ function planBlocked(p){const pr=S.me&&S.me.profile;if(!pr)return false;const cu
 const pmList=()=>`<div class="lh-pm" id="pm-g" role="radiogroup">${PM.map(x=>`<button role="radio" aria-checked="${x[0]===S.pay.m}" data-m="${x[0]}" class="${x[0]===S.pay.m?'on':''}" onclick="LiteHigh.pm('${x[0]}')">${pmIc(x)}<span><b>${x[0]==='credit_card'?T('Cartão Visa / Mastercard','Visa / Mastercard card'):x[0]==='litepay'?T('Saldo LitePay','LitePay balance'):x[1]}</b><small>${pmSub(x[0])}</small></span><em></em></button>`).join('')}</div>`;
 const secure=()=>`<div class="lh-sf">${I('lock',13)} ${T('Pagamento seguro. Não sais do LITEHIGH.','Secure payment. You stay on LITEHIGH.')}</div>`;
 function guard(){if(!S.me.auth){login();return false}if(!S.me.profile){profileForm();return false}return true}
-function tipNow(){const t=S.cur;if(!t||!t.artist.id)return;tip(t.artist.id,t.artist.name,t.id,t)}
+function tipNow(){const t=S.cur;if(!t)return;if(!t.artist.id)return toast(T('Música do Jamendo: não recebe mimos.','Jamendo track: no tips.'),'info');tip(t.artist.id,t.artist.name,t.id,t)}
 function tip(id,name,track,t){if(!guard())return;if(id===S.me.uid)return toast(T('Esta música é tua: o mimo é enviado pelos fãs.','This is your own song: tips come from fans.'),'info');
 S.pay={kind:'tip',target:id,track:track||null,name,t:t||null,amount:50,m:'emola',msg:'',from:''};tipAmount()}
 function tipAmount(){const P=S.pay,t=P.t,art=t&&cvu(t);sheet(T('Enviar mimo','Send a tip'),`<div class="co-item">${art?`<img src="${esc(art)}" alt="">`:`<span class="lh-av0">${esc(P.name.charAt(0).toUpperCase())}</span>`}<div><b>${esc(P.name)}</b><small>${t?esc(t.title):T('Apoio ao artista','Support the artist')}</small></div></div>
@@ -10367,7 +10394,7 @@ const theme=()=>{S.theme=S.theme==='dark'?'light':'dark';localStorage.setItem('l
 const lang=()=>{try{App.setLang(L()==='en'?'pt':'en')}catch(e){}setTimeout(()=>view(S.view,S.artist&&S.artist.handle),50)};
 redeemPends();
 window.addEventListener('load',()=>{const m=location.hash.match(/^#litehigh\/([a-z0-9_]+)/);if(m)setTimeout(async()=>{await open();view('artist',m[1])},900)});
-return{ytLike,ytTab,ytFrom,ytPick,ytStep,ytClose,ytGo,ytMode,ytToggle,ytShuf,ytRep,ytScrub,ytSeek,ytView,open,close,view,go,side,find,play,pick,shuffleAll,jump,toggle,nx,np,seek,scrub,like,follow,sort,more,shuf,rep,vol,queueView,lyr,lyrFocus,setPm,freeInfo,setMode,likeCur,typing,clearQ,libTab,openLib,newPl,delPl,rmPl,addPl,doAddPl,mclose,login,auth,me,out,profileForm,saveProfile,tip,tipNow,tipNext,tipBack:tipAmount,amt,amtIn,buy,pm,doPay,dl,cash,addTrack,delTrack,theme,lang,t:toast,mt,get pay(){return S.pay},}
+return{jmPick,ytLike,ytTab,ytFrom,ytPick,ytStep,ytClose,ytGo,ytMode,ytToggle,ytShuf,ytRep,ytScrub,ytSeek,ytView,open,close,view,go,side,find,play,pick,shuffleAll,jump,toggle,nx,np,seek,scrub,like,follow,sort,more,shuf,rep,vol,queueView,lyr,lyrFocus,setPm,freeInfo,setMode,likeCur,typing,clearQ,libTab,openLib,newPl,delPl,rmPl,addPl,doAddPl,mclose,login,auth,me,out,profileForm,saveProfile,tip,tipNow,tipNext,tipBack:tipAmount,amt,amtIn,buy,pm,doPay,dl,cash,addTrack,delTrack,theme,lang,t:toast,mt,get pay(){return S.pay},}
 })();
 
 </script>

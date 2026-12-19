@@ -8240,17 +8240,19 @@ var G=window.LGAdmin={
   paintSkins:function(){var b=$("lga-skin");if(!b)return;var now=Date.now();
     b.innerHTML='<h3>🐍 Shop da LITE-GAMES · Skins de cobra</h3><p class="sub">Defina o preço e se cada skin está visível. Com datas, a skin só aparece no Shop nesse período. Quem já a comprou continua a poder usá-la.</p>'
     +'<div style="display:grid;gap:10px">'+(S.skins||[]).map(function(s){var k=E(s.key);
-      var st=!s.active?"Oculta":(s.available_from&&new Date(s.available_from)>now)?"Agendada para "+dfmt(s.available_from):(s.available_until&&new Date(s.available_until)<now)?"Expirada":(s.available_until?"À venda até "+dfmt(s.available_until):"À venda");
+      var st=!s.active?"Oculta":(s.available_from&&new Date(s.available_from)>now)?"Agendada para "+dfmt(s.available_from):(s.available_until&&new Date(s.available_until)<now)?"Expirada":(s.available_until?"À venda até "+dfmt(s.available_until):"À venda")+" · "+(s.stock==null?"stock ilimitado":"stock "+s.stock);
       return'<div style="border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:8px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>'+E(s.name)+'</strong><span class="sub">'+E(st)+' · '+s.owners+' jogador(es) com esta skin</span></div>'
       +'<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><input id="lga-s-'+k+'-name" '+IN+' maxlength="60" placeholder="Nome" value="'+E(s.name)+'"><input id="lga-s-'+k+'-price" '+IN+' type="number" min="0" step="0.01" placeholder="Preço (MT)" value="'+E(s.price)+'"></div>'
       +'<input id="lga-s-'+k+'-desc" '+IN+' maxlength="200" placeholder="Descrição" value="'+E(s.description||"")+'">'
+      +'<label class="sub">Quantidade em stock (deixe vazio para ilimitado)<input id="lga-s-'+k+'-stock" '+IN+' type="number" min="0" step="1" placeholder="Ilimitado" value="'+E(s.stock==null?"":s.stock)+'"></label>'
       +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label class="sub">Mostrar a partir de<input id="lga-s-'+k+'-from" '+IN+' type="datetime-local" value="'+E(toLocal(s.available_from))+'"></label><label class="sub">Esconder depois de<input id="lga-s-'+k+'-until" '+IN+' type="datetime-local" value="'+E(toLocal(s.available_until))+'"></label></div>'
       +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center"><input id="lga-s-'+k+'-on" type="checkbox" '+(s.active?"checked":"")+'> Visível no Shop</label><button class="btn btn-primary" onclick="LGAdmin.saveS(\''+k+'\')">Guardar</button></div></div>'}).join("")+'</div>'},
   saveS:async function(k){var g=function(x){return($("lga-s-"+k+"-"+x)||{}).value};
-    var f=g("from"),u=g("until"),preco=parseFloat(g("price"));
+    var f=g("from"),u=g("until"),preco=parseFloat(g("price")),stk=g("stock")===""?null:parseInt(g("stock"),10);
+    if(stk!==null&&(isNaN(stk)||stk<0)){toast("O stock tem de ser 0 ou mais (ou vazio para ilimitado).","\u26A0\uFE0F");return}
     if(isNaN(preco)||preco<0){toast("Indique o preço em MT (0 ou mais).","\u26A0\uFE0F");return}
     if(f&&u&&new Date(u)<=new Date(f)){toast("A data de fim tem de ser depois da data de início.","\u26A0\uFE0F");return}
-    try{await rpc("game_admin_save_skin",{p_key:k,p_name:(g("name")||"").trim(),p_description:(g("desc")||"").trim(),p_price:preco,p_active:!!($("lga-s-"+k+"-on")||{}).checked,p_from:toIso(f),p_until:toIso(u)});
+    try{await rpc("game_admin_save_skin",{p_key:k,p_name:(g("name")||"").trim(),p_description:(g("desc")||"").trim(),p_price:preco,p_active:!!($("lga-s-"+k+"-on")||{}).checked,p_from:toIso(f),p_until:toIso(u),p_stock:stk});
       toast("Skin guardada.","\u2705");await G.loadSkins()}catch(e){toast(msgErr(e),"\u26A0\uFE0F")}},
 
   /* ---------- pedidos do Shop ---------- */
@@ -8946,6 +8948,21 @@ LPC.paint=function(box,d){_p.call(this,box,d);try{G.mount(box)}catch(e){console.
   '.lnsa-l,.lnsa-t{border:1px solid var(--border,#27405f55);border-radius:12px;overflow:auto;background:var(--card,transparent)}.lnsa-t{display:flex;flex-direction:column;overflow:hidden}.lnsa-t .lns-m{background:transparent}.lnsa-t .lns-b.th{background:rgba(128,128,128,.18)}.lnsa-t .lns-f{background:transparent}.lnsa-t .lns-f textarea{background:transparent;color:inherit}'+
   '.lnsa-r{padding:10px 12px;border-bottom:1px solid rgba(128,128,128,.15);cursor:pointer}.lnsa-r.on{background:rgba(29,107,255,.12)}.lnsa-r b{display:flex;justify-content:space-between;font-size:14px}.lnsa-r small{display:block;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lnsa-r .un{background:#ff3b30;color:#fff;border-radius:10px;font-size:11px;padding:0 6px}';
   document.head.appendChild(css);
+  var css2=document.createElement("style");css2.textContent=
+  '.lns-vb{display:inline-block;vertical-align:-3px;margin-left:5px;flex:none}'+
+  '.lns-who{display:flex;align-items:center;gap:3px;font-style:normal;font-size:11px;font-weight:700;color:#8fc0ff;margin-bottom:3px}'+
+  '.lns-money{align-self:flex-start;max-width:88%;border-radius:14px;padding:12px 14px;background:linear-gradient(135deg,#0e3b2a,#0a2a3d);border:1px solid #1d8a5b;color:#e8fff4;display:grid;gap:3px}'+
+  '.lns-money.me{align-self:flex-end}.lns-money small{display:flex;align-items:center;gap:3px;font-size:11px;opacity:.85}.lns-money b{font-size:22px;color:#6ee7b7}.lns-money span{font-size:13px;opacity:.92;line-height:1.4}.lns-money i{font-style:normal;font-size:10px;opacity:.6}'+
+  '.lns-h .lns-acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}.lns-h .lns-acts button{margin-left:0;font-size:12px;font-weight:600;border:1px solid #27405f;background:#1d6bff22;color:#cfe0ff;border-radius:10px;padding:7px 11px;cursor:pointer}'+
+  '.lns-mod{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:14px;background:#02060cc7;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}'+
+  '.lns-mbox{width:100%;max-width:420px;max-height:calc(100dvh - 28px);overflow:auto;border-radius:18px;padding:20px;background:#0b1626;border:1px solid #27405f;color:#e8eef8;font-family:system-ui,sans-serif}'+
+  '.lns-mbox h3{margin:0 0 8px;font-size:18px}.lns-mbox input{width:100%;box-sizing:border-box;margin:6px 0;padding:11px 12px;border-radius:10px;border:1px solid #27405f;background:#0f2038;color:#e8eef8;font:14px system-ui}'+
+  '.lns-sub{font-size:13px;opacity:.75;line-height:1.5;margin:0 0 8px}.lns-err{color:#ffb0b8;font-size:12.5px;min-height:16px}'+
+  '.lns-mb{display:flex;gap:8px;margin-top:10px}.lns-mb button{flex:1;padding:11px;border-radius:10px;border:1px solid #27405f;background:#0f2038;color:#e8eef8;font-weight:600;cursor:pointer}.lns-mb button.p,.lns-dep button.p{background:#1d6bff;border-color:#1d6bff;color:#fff}'+
+  '.lns-dep{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #1f3352}.lns-dep small{display:block;opacity:.7;font-size:12px}.lns-dep small.bad{color:#ffb454;opacity:1;font-weight:700}.lns-dep button{padding:9px 14px;border-radius:10px;border:0;cursor:pointer;font-weight:600}';
+  document.head.appendChild(css2);
+  function BADGE(z){z=z||16;return'<svg class="lns-vb" width="'+z+'" height="'+z+'" viewBox="0 0 24 24" role="img" aria-label="Verificado"><path fill="#e5173b" d="M12 1l2.4 2.2 3.2-.5 1.4 3 3 1.4-.5 3.2L23 12l-2.2 2.4.5 3.2-3 1.4-1.4 3-3.2-.5L12 23l-2.4-2.2-3.2.5-1.4-3-3-1.4.5-3.2L1 12l2.2-2.4-.5-3.2 3-1.4 1.4-3 3.2.5L12 1z"/><path d="M7.4 12.3l3 3 6.2-6.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+  function MTf(n){return Number(n||0).toLocaleString("pt-MZ",{minimumFractionDigits:0,maximumFractionDigits:2})+" MT"}
   var ICON='<svg viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6 2 11c0 2.8 1.4 5.3 3.6 7L5 22l4.2-2.2c.9.2 1.8.3 2.8.3 5.5 0 10-4 10-9s-4.5-9-10-9z"/></svg>';
   function isStaffView(){return typeof KholoaneAdmin!=="undefined"&&KholoaneAdmin.unlocked}
   async function auth(){var c=sb();if(!c)return null;try{var r=await c.auth.getSession(),u=r&&r.data&&r.data.session&&r.data.session.user;S.uid=u?u.id:null}catch(e){S.uid=null}return S.uid}
@@ -8954,18 +8971,21 @@ LPC.paint=function(box,d){_p.call(this,box,d);try{G.mount(box)}catch(e){console.
     if(document.getElementById("lns-win"))return;
     var fab=document.createElement("button");fab.id="lns-fab";fab.setAttribute("aria-label","Falar com o suporte");fab.title="Falar com o suporte";fab.innerHTML=ICON+'<span class="bd"></span>';fab.onclick=function(){LNSupport.open()};document.body.appendChild(fab);
     var w=document.createElement("div");w.id="lns-win";
-    w.innerHTML='<div class="lns-h"><img src="'+MASK+'" alt=""><div><b>Suporte LITENET</b><small>Fale diretamente com a nossa equipa</small></div><button aria-label="Fechar" onclick="LNSupport.close()">×</button></div><div class="lns-m" id="lns-m"></div><div class="lns-f"><textarea id="lns-i" placeholder="Escreva a sua mensagem…" maxlength="2000"></textarea><button onclick="LNSupport.send()">Enviar</button></div>';
+    w.innerHTML='<div class="lns-h"><img src="'+MASK+'" alt=""><div><b>Suporte LITENET'+BADGE(17)+'</b><small>Equipa oficial verificada</small></div><button aria-label="Fechar" onclick="LNSupport.close()">×</button></div><div class="lns-m" id="lns-m"></div><div class="lns-f"><textarea id="lns-i" placeholder="Escreva a sua mensagem…" maxlength="2000"></textarea><button onclick="LNSupport.send()">Enviar</button></div>';
     document.body.appendChild(w);
     w.querySelector("#lns-i").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();LNSupport.send()}});
   }
   function bubbles(list,mine){
     if(!list.length)return'<div class="lns-e">Olá! 👋<br>Escreva a sua dúvida e a equipa de suporte responde aqui.</div>';
-    return list.map(function(m){var me=mine(m);return'<div class="lns-b '+(me?"me":"th")+'">'+esc(m.body)+'<i>'+hm(m.created_at)+'</i></div>'}).join("")
+    return list.map(function(m){var me=mine(m);
+      if(m.kind==="money")return'<div class="lns-money'+(me?" me":"")+'"><small>'+(me?"Valor enviado":"Suporte LITENET"+BADGE(13))+'</small><b>+'+MTf(m.amount)+'</b><span>'+esc(m.body)+'</span><i>'+hm(m.created_at)+'</i></div>';
+      return'<div class="lns-b '+(me?"me":"th")+'">'+(m.from_staff&&!me?'<em class="lns-who">Suporte LITENET'+BADGE(12)+'</em>':"")+esc(m.body)+'<i>'+hm(m.created_at)+'</i></div>'}).join("")
   }
   function paint(el,list,mine){if(!el)return;var n=list.length+":"+(list.length?list[list.length-1].id:0),stick=el.scrollHeight-el.scrollTop-el.clientHeight<80||el.__n==null;if(el.__n===n)return;el.__n=n;el.innerHTML=bubbles(list,mine);if(stick)el.scrollTop=el.scrollHeight}
   async function loadMine(){
     var c=sb();if(!c||!S.uid)return;
     var r=await c.rpc("support_chat_thread");if(r.error)return;S.msgs=r.data||[];
+    try{var lm=S.msgs.filter(function(x){return x.kind==="money"}).pop();if(lm){if(S.lastMoney==null)S.lastMoney=lm.id;else if(lm.id!==S.lastMoney){S.lastMoney=lm.id;if(window.LNWallet&&LNWallet.refresh)LNWallet.refresh();if(window.App&&App.toast)App.toast("Recebeu "+MTf(lm.amount)+" na sua carteira LitePay","💰")}}else if(S.lastMoney==null)S.lastMoney=0}catch(e){}
     paint(document.getElementById("lns-m"),S.msgs,function(m){return!m.from_staff});
   }
   async function poll(){
@@ -8974,7 +8994,7 @@ LPC.paint=function(box,d){_p.call(this,box,d);try{G.mount(box)}catch(e){console.
     if(isStaffView()){f.classList.remove("on");return}
     f.classList.add("on");
     if(S.open){await loadMine();S.unread=0}
-    else{var r=await c.rpc("support_chat_unread");var n=(r&&r.data)||0;if(n>S.unread&&S.unread!==-1&&S.seen!=null&&typeof App!=="undefined"&&App.toast)try{App.toast("Nova mensagem do Suporte","💬")}catch(e){}S.unread=n;S.seen=1}
+    else{var r=await c.rpc("support_chat_unread");var n=(r&&r.data)||0;if(n>S.unread&&S.unread!==-1&&S.seen!=null&&typeof App!=="undefined"&&App.toast)try{App.toast("Nova mensagem do Suporte","💬")}catch(e){}if(n>S.unread&&S.seen!=null)try{window.LNWallet&&LNWallet.refresh&&LNWallet.refresh()}catch(e){}S.unread=n;S.seen=1}
     var bd=f.querySelector(".bd");bd.style.display=S.unread>0?"block":"none";bd.textContent=S.unread>9?"9+":S.unread;
     var pb=document.getElementById("lns-pin-un");if(pb){pb.style.display=S.unread>0?"":"none";pb.textContent=S.unread}
   }
@@ -8982,7 +9002,7 @@ LPC.paint=function(box,d){_p.call(this,box,d);try{G.mount(box)}catch(e){console.
   function pinRow(){
     var rows=document.querySelector("#ls-list .ls-rows");if(!rows||rows.querySelector(".lns-row"))return;
     var d=document.createElement("div");d.className="lns-row";d.onclick=function(){LNSupport.open()};
-    d.innerHTML='<div class="lns-av">'+ICON+'</div><div class="rt"><b><span>Suporte<span class="pin">FIXO</span></span></b><small>Fale com a equipa LITENET</small></div><span class="un" id="lns-pin-un" style="display:'+(S.unread>0?"":"none")+'">'+S.unread+'</span>';
+    d.innerHTML='<div class="lns-av">'+ICON+'</div><div class="rt"><b><span>Suporte'+BADGE(15)+'<span class="pin">FIXO</span></span></b><small>Fale com a equipa LITENET</small></div><span class="un" id="lns-pin-un" style="display:'+(S.unread>0?"":"none")+'">'+S.unread+'</span>';
     rows.insertBefore(d,rows.firstChild);
   }
   function hookLS(){
@@ -9008,9 +9028,25 @@ LPC.paint=function(box,d){_p.call(this,box,d);try{G.mount(box)}catch(e){console.
     open:function(){build();S.open=true;document.getElementById("lns-win").classList.add("on");document.getElementById("lns-fab").classList.remove("on");var m=document.getElementById("lns-m");m.__n=null;if(!S.uid)m.innerHTML='<div class="lns-e">Entre na sua conta para falar diretamente com o suporte LITENET.<br><button class="lns-login" onclick="LNSupport.close();App.goToAuth(\'login\')">Entrar</button></div>';else loadMine().then(function(){var i=document.getElementById("lns-i");i&&i.focus()});S.unread=0;var pb=document.getElementById("lns-pin-un");pb&&(pb.style.display="none")},
     close:function(){S.open=false;var w=document.getElementById("lns-win");w&&w.classList.remove("on");poll()},
     send:async function(){var i=document.getElementById("lns-i"),v=i.value.trim();if(!v||!S.uid)return;i.value="";var r=await sb().rpc("support_chat_send",{p_body:v});if(r.error){i.value=v;try{App.toast("Não foi possível enviar: "+r.error.message,"⚠️")}catch(e){}return}loadMine()},
-    adminHTML:function(){return'<div class="page-head"><div><h1>Suporte LiteChat</h1><div class="sub">Todas as mensagens dos clientes chegam aqui. Responda diretamente.</div></div></div><div class="lnsa"><div class="lnsa-l" id="lnsa-l"><div class="lns-e">A carregar…</div></div><div class="lnsa-t hide" id="lnsa-t"><div class="lns-e">Escolha uma conversa.</div></div></div>'},
+    adminHTML:function(){return'<div class="page-head"><div><h1>Chat do painel interno'+BADGE(24)+'</h1><div class="sub">Todas as mensagens dos clientes chegam aqui. Responda diretamente.</div></div></div><div class="lnsa"><div class="lnsa-l" id="lnsa-l"><div class="lns-e">A carregar…</div></div><div class="lnsa-t hide" id="lnsa-t"><div class="lns-e">Escolha uma conversa.</div></div></div>'},
     adminMount:function(){A.peer=null;A.bd=null;clearInterval(A.t);adminLoad();A.t=setInterval(function(){if(!document.getElementById("lnsa-l")){clearInterval(A.t);return}adminLoad()},4000)},
-    pick:function(u){A.peer=u;var x=A.list.filter(function(y){return y.user_id===u})[0]||{};var t=document.getElementById("lnsa-t");t.classList.remove("hide");t.innerHTML='<div class="lns-h"><div><b>'+esc(x.name||x.email||"Cliente")+'</b><small>'+esc(x.email||"")+'</small></div></div><div class="lns-m" id="lnsa-m"></div><div class="lns-f"><textarea id="lnsa-i" placeholder="Responder…" maxlength="2000"></textarea><button onclick="LNSupport.reply()">Enviar</button></div>';document.getElementById("lnsa-i").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();LNSupport.reply()}});adminLoad()},
+    pick:function(u){A.peer=u;var x=A.list.filter(function(y){return y.user_id===u})[0]||{};var t=document.getElementById("lnsa-t");t.classList.remove("hide");t.innerHTML='<div class="lns-h"><div><b>'+esc(x.name||x.email||"Cliente")+'</b><small>'+esc(x.email||"")+'</small></div><div class="lns-acts"><button onclick="LNSupport.money()">💰 Enviar valor</button><button onclick="LNSupport.deps()">Depósitos</button></div></div><div class="lns-m" id="lnsa-m"></div><div class="lns-f"><textarea id="lnsa-i" placeholder="Responder…" maxlength="2000"></textarea><button onclick="LNSupport.reply()">Enviar</button></div>';document.getElementById("lnsa-i").addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();LNSupport.reply()}});adminLoad()},
+    mod:function(html){LNSupport.modx();var d=document.createElement("div");d.className="lns-mod";d.id="lns-mod";d.innerHTML='<div class="lns-mbox">'+html+'</div>';d.addEventListener("mousedown",function(e){if(e.target===d)LNSupport.modx()});document.body.appendChild(d)},
+    modx:function(){var d=document.getElementById("lns-mod");d&&d.remove()},
+    money:function(){if(!A.peer)return;var x=A.list.filter(function(y){return y.user_id===A.peer})[0]||{};LNSupport.mod('<h3>Enviar valor a '+esc(x.name||x.email||"cliente")+'</h3><p class="lns-sub">O valor sai da LitePay Central e entra na carteira LitePay do cliente, sem ele precisar de fazer nada. Ele recebe uma mensagem neste chat.</p><input id="lns-amt" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Valor em MT"><input id="lns-note" maxlength="120" placeholder="Motivo (ex.: depósito não creditado)"><div class="lns-err" id="lns-err"></div><div class="lns-mb"><button class="p" id="lns-go" onclick="LNSupport.sendMoney()">Enviar valor</button><button onclick="LNSupport.modx()">Cancelar</button></div>');var i=document.getElementById("lns-amt");i&&i.focus()},
+    sendMoney:async function(){var a=parseFloat((document.getElementById("lns-amt")||{}).value),n=((document.getElementById("lns-note")||{}).value||"").trim(),er=document.getElementById("lns-err");
+      if(!(a>0)){er.textContent="Indique um valor válido.";return}
+      if(window.LNConfirm){var ok=await LNConfirm("Enviar "+MTf(a)+" ao cliente a partir da LitePay Central?",{icon:"💰",title:"Confirmar envio",ok:"Enviar"});if(!ok)return}
+      var b=document.getElementById("lns-go");b.disabled=true;b.textContent="A enviar…";
+      var r=await sb().rpc("support_send_money",{p_user:A.peer,p_amount:a,p_note:n||null});
+      if(r.error){b.disabled=false;b.textContent="Enviar valor";er.textContent=r.error.message;return}
+      LNSupport.modx();try{App.toast(MTf(a)+" enviados ao cliente.","✅")}catch(e){}var m=document.getElementById("lnsa-m");m&&(m.__n=null);adminLoad()},
+    deps:async function(){if(!A.peer)return;LNSupport.mod('<h3>Depósitos do cliente</h3><div id="lns-deps" class="lns-sub">A carregar…</div><div class="lns-mb"><button onclick="LNSupport.modx()">Fechar</button></div>');
+      var r=await sb().rpc("support_user_deposits",{p_user:A.peer}),el=document.getElementById("lns-deps");if(!el)return;if(r.error){el.textContent=r.error.message;return}
+      var L=r.data||[];el.innerHTML=L.length?L.map(function(d){var bad=d.estado==="paid"&&!d.creditado,st=d.estado==="paid"?(d.creditado?"Pago e creditado":"Pago, mas NÃO creditado"):d.estado==="pending"?"Pendente":"Falhou";return'<div class="lns-dep"><div><b>'+MTf(d.valor)+'</b><small>'+esc(d.reference||"")+' · '+hm(d.quando)+'</small><small class="'+(bad?"bad":"")+'">'+st+'</small></div>'+(bad?'<button class="p" onclick="LNSupport.credit(\''+d.id+'\')">Creditar</button>':"")+'</div>'}).join(""):"Sem depósitos recentes deste cliente."},
+    credit:async function(id){if(window.LNConfirm){var ok=await LNConfirm("Creditar este depósito na carteira do cliente e avisá-lo no chat?",{icon:"✅",title:"Creditar depósito",ok:"Creditar"});if(!ok)return}
+      var r=await sb().rpc("support_credit_deposit",{p_payment:id});if(r.error){try{App.toast(r.error.message,"⚠️")}catch(e){}return}
+      try{App.toast("Depósito creditado e cliente avisado.","✅")}catch(e){}LNSupport.modx();var m=document.getElementById("lnsa-m");m&&(m.__n=null);adminLoad()},
     reply:async function(){var i=document.getElementById("lnsa-i"),v=i.value.trim();if(!v||!A.peer)return;i.value="";var r=await sb().rpc("support_chat_reply",{p_user:A.peer,p_body:v});if(r.error){i.value=v;try{App.toast("Erro: "+r.error.message,"⚠️")}catch(e){}return}var m=document.getElementById("lnsa-m");m&&(m.__n=null);adminLoad()}
   };
   setInterval(function(){hookLS();poll()},5000);
@@ -10967,7 +11003,7 @@ const ERR={
   AUTH_REQUIRED:"Entre na sua conta para continuar.",
   NO_WALLET:"Precisa de uma carteira LitePay ativa. Deposite para continuar.",
   INSUFFICIENT_BALANCE:"Saldo LitePay insuficiente.",
-  OUT_OF_STOCK:"Este prémio acabou de esgotar.",
+  OUT_OF_STOCK:"Este artigo acabou de esgotar.",
   INVALID_ADDRESS:"Preencha o nome, o telefone e a morada de entrega completos.",
   ALREADY_OWNED:"Já tem esta skin.",
   NO_ITEM:"Ainda não tem esta skin.",
@@ -11297,6 +11333,7 @@ const LGSkins={
   /* ---------- compra e equipar ---------- */
   buy(key){
     const s=(this.cat||[]).find(x=>x.key===key);if(!s)return;
+    if(s.sold_out){toast("Esta skin esgotou.","⚠️");return}
     if(Arena.wallet==null){toast("Ative a sua carteira LitePay primeiro.","⚠️");Arena.nav("bank");return}
     const bal=Arena.wallet,after=bal-s.price,enough=after>=0;
     LGShop.modal('<button class="lgs-x" onclick="LGShop.closeModal()" aria-label="Fechar">✕</button><h3>Comprar skin</h3>'+
@@ -11509,9 +11546,9 @@ const LGShop={
     h+='<div class="lgs-skgrid">'+def+cat.map(s=>{
       const own=owned.has(s.key),eq=st.equipped===s.key,rk=RAR_KEY[s.rarity]||"comum",col=(SK_META[s.key]||{}).c||"#4cc9ff";
       if(!own&&s.on_sale===false)return"";
-      return'<article class="lgs-sk'+(eq?" on":"")+'" style="--sc:'+col+'"><canvas class="lgs-skcv" data-skin="'+esc(s.key)+'"></canvas><div class="lgs-skb"><div class="lgs-skh"><h3>'+esc(s.name)+'</h3><span class="lgs-rar r-'+rk+'">'+(RAR_LBL[rk]||"")+'</span></div><p>'+esc(s.description)+(own&&s.on_sale===false?' <i class="lgs-dim">(já não está à venda)</i>':(!own&&s.available_until?' <i class="lgs-dim">À venda até '+dm(s.available_until)+'</i>':""))+'</p>'+
+      return'<article class="lgs-sk'+(eq?" on":"")+'" style="--sc:'+col+'"><canvas class="lgs-skcv" data-skin="'+esc(s.key)+'"></canvas><div class="lgs-skb"><div class="lgs-skh"><h3>'+esc(s.name)+'</h3><span class="lgs-rar r-'+rk+'">'+(RAR_LBL[rk]||"")+'</span></div><p>'+esc(s.description)+(own&&s.on_sale===false?' <i class="lgs-dim">(já não está à venda)</i>':(!own&&s.available_until?' <i class="lgs-dim">À venda até '+dm(s.available_until)+'</i>':""))+(!own&&s.stock!=null&&!s.sold_out?' <i class="lgs-dim">Restam '+s.stock+'</i>':"")+'</p>'+
         (own?(eq?'<button class="arena-btn arena-btn-ghost" onclick="LGSkins.equip(null)">Em uso · Remover</button>':'<button class="arena-btn" onclick="LGSkins.equip(\''+esc(s.key)+'\')">Equipar</button>'):
-          '<button class="arena-btn" onclick="LGSkins.buy(\''+esc(s.key)+'\')">Comprar · '+MT(s.price)+'</button>')+'</div></article>';
+          (s.sold_out?'<button class="arena-btn arena-btn-ghost" disabled>Esgotada</button>':'<button class="arena-btn" onclick="LGSkins.buy(\''+esc(s.key)+'\')">Comprar · '+MT(s.price)+'</button>'))+'</div></article>';
     }).join("")+'</div>';
     m.innerHTML=h;
     LGSkins.startPreview();
@@ -11694,6 +11731,55 @@ try{
 
 LGShop.IMG=IMG;
 window.LGSkins=LGSkins;window.LGShop=LGShop;
+})();
+</script>
+<script id="lg-litepay-promo">
+/* ===== LITECHAT: promoção da LitePay (sem levantar) ===== */
+(function(){
+"use strict";
+if(typeof KChat==="undefined"||KChat.__lp)return;
+KChat.__lp=1;
+const ICON='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="3"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg>';
+const I1='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg>';
+const I2='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.3l2.5 2.5 4.5-5"/></svg>';
+const I3='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>';
+const st=document.createElement("style");st.id="lgl-css";st.textContent=
+'.kc-promo.kc-lp{background:linear-gradient(135deg,#35e0a124,#0a1c328c);border-color:#35e0a14d}.kc-promo.kc-lp .kc-pi{background:#35e0a124;color:#6ee7b7}'+
+'.lgl-mod{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:14px;background:#02060cc7;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}'+
+'.lgl-box{position:relative;width:100%;max-width:440px;max-height:calc(100dvh - 28px);overflow-y:auto;padding:24px 22px 20px;border-radius:22px;background:#081628f5;border:1px solid rgba(160,200,235,.22);box-shadow:0 40px 100px -40px #35e0a199;color:#e6f0fa;font-family:inherit}'+
+'.lgl-box h3{margin:0 0 6px;font-size:20px;font-weight:600;padding-right:30px}.lgl-box>p{margin:0 0 14px;font-size:13.5px;line-height:1.55;color:#bed7f0}'+
+'.lgl-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:10px;border:0;background:transparent;color:#bed7f0b3;font-size:15px;cursor:pointer}.lgl-x:hover{background:#a0c8eb1a;color:#fff}'+
+'.lgl-it{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;background:#ffffff0a;margin-bottom:8px}.lgl-it i{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#35e0a124;color:#6ee7b7}'+
+'.lgl-it.warn i{background:#ffb4542e;color:#ffcf8d}.lgl-it b{display:block;font-size:14px;margin-bottom:2px}.lgl-it span{display:block;font-size:12.5px;line-height:1.5;color:#bed7f0}'+
+'.lgl-cta{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}.lgl-cta button{flex:1;min-width:130px;padding:12px;border-radius:12px;border:1px solid rgba(160,200,235,.25);background:#0f2038;color:#e6f0fa;font-weight:600;cursor:pointer;font-size:14px}.lgl-cta button.p{background:#35e0a1;border-color:#35e0a1;color:#04261a}';
+document.head.appendChild(st);
+const o=KChat.listHTML;
+KChat.listHTML=function(){
+  let h=o.apply(this,arguments);
+  try{
+    const i=h.indexOf('<div class="kc-promo"');
+    if(i>=0&&h.indexOf("kc-lp")<0){
+      const card='<div class="kc-promo kc-lp" role="button" tabindex="0" onclick="KChat.litepayInfo()"><div class="kc-pi">'+ICON+'</div><div><b>LitePay: não precisa levantar</b><span>Pague e receba entre clientes e empresas, sem taxas</span></div></div>';
+      h=h.slice(0,i)+card+h.slice(i);
+    }
+  }catch(e){}
+  return h;
+};
+KChat.litepayInfo=function(){
+  KChat.litepayClose();
+  const d=document.createElement("div");d.className="lgl-mod";d.id="lgl-mod";
+  d.innerHTML='<div class="lgl-box" role="dialog" aria-modal="true" aria-label="LitePay"><button class="lgl-x" aria-label="Fechar" onclick="KChat.litepayClose()">✕</button>'+
+    '<h3>Mantenha o seu dinheiro na LitePay</h3>'+
+    '<p>A LitePay é o banco digital da LITENET. O nosso objetivo é que os moçambicanos não precisem de levantar dinheiro para o usar no dia a dia.</p>'+
+    '<div class="lgl-it"><i>'+I1+'</i><div><b>Entre clientes e empresas</b><span>Envie dinheiro a qualquer conta LITENET, incluindo empresas, e receba pagamentos em segundos, direto no LITECHAT e sem taxas.</span></div></div>'+
+    '<div class="lgl-it"><i>'+I2+'</i><div><b>Um só saldo para tudo</b><span>Use o mesmo saldo para jogar nos LITE-GAMES, comprar no Shop e pagar serviços no sistema.</span></div></div>'+
+    '<div class="lgl-it warn"><i>'+I3+'</i><div><b>Levantar tem custo</b><span>Nos LITE-GAMES, o levantamento de valores pequenos tem uma taxa de 50%. Transferir dentro da LitePay não tem taxa.</span></div></div>'+
+    '<div class="lgl-cta"><button class="p" onclick="KChat.litepayClose();KChat.nav(\'new\')">Enviar dinheiro</button><button onclick="KChat.litepayClose();KChat.nav(\'settings\')">A minha carteira</button></div></div>';
+  d.addEventListener("mousedown",e=>{if(e.target===d)KChat.litepayClose()});
+  document.body.appendChild(d);
+};
+KChat.litepayClose=function(){const d=document.getElementById("lgl-mod");if(d)d.remove()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")KChat.litepayClose()});
 })();
 </script>
 </body>

@@ -4038,7 +4038,7 @@ async cmPhoto(inp){const f=inp.files&&inp.files[0];if(!f)return;try{const s=this
     <div class="fr-tray">${slots}</div>
     <div class="fr-board">${tl}${this.over?`<div class="fr-over"><div class="arena-h1">${this.over.t}</div><div class="arena-sub">Pontos: ${this.score}</div>${this.over.win?'<button class="arena-btn" onclick="Fruits.next()">Pr\xF3ximo n\xEDvel \u25B6</button>':'<button class="arena-btn" onclick="Fruits.mount()">Jogar de novo</button>'}</div>`:""}</div>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px"><button class="arena-btn arena-btn-ghost" onclick="Fruits.undo()">\u21A9 Voltar 1</button><button class="arena-btn arena-btn-ghost" onclick="Fruits.shuffle()">\u{1F500} Misturar (${this.shuf})</button><button class="arena-btn arena-btn-ghost" onclick="Fruits.setTheme('${this.theme==="fruits"?"crypto":"fruits"}')">${this.theme==="fruits"?"\u20BF Moedas crypto":"\u{1F34E} Frutas"}</button></div>
-    <div class="arena-sub" style="text-align:center;margin-top:8px">Escolha 3 iguais para limpar a barra. Pe\xE7as tapadas ficam escuras \u2014 liberte-as primeiro.</div>`}},ArenaAdmin={botsBtn(){const on=SnakeM.imortais();return'<div class="card"><h3>Robôs da cobra (teste)</h3><p class="sub">'+(on?"Imortais. Neste aparelho as partidas são de teste, sem dinheiro.":"Mortais. Partidas normais.")+'</p><button class="btn btn-primary" onclick="ArenaAdmin.botsToggle()">'+(on?"Ativar mortalidade":"Desativar mortalidade")+"</button></div>"},botsToggle(){try{localStorage.setItem("ln_bots_imortais",SnakeM.imortais()?"0":"1")}catch(e){}this.load()},async load(){const box=document.getElementById("arena-admin-box");if(!box)return;const[r,c,e]=await Promise.all([supabaseClient.rpc("arena_admin_resumo"),supabaseClient.from("arena_config").select("*").eq("id",1).maybeSingle(),supabaseClient.rpc("arena_admin_enigmas")]);if(r.error){box.innerHTML='<div class="card"><h3>Sem acesso</h3><p class="sub">'+Arena.esc(r.error.message)+"</p></div>";return}const s=r.data,k=c.data||{},en=e.data||[],mt=n=>Arena.mt(n),kp=(l,v)=>`<div class="kpi-card"><div class="lbl">${l}</div><div class="val">${v}</div></div>`,f=(id,l,v)=>`<label style="font-size:12px">${l}<input id="aa-${id}" type="number" step="any" value="${v}" style="width:100%;margin-top:4px"></label>`;box.innerHTML=this.botsBtn()+`<div class="page-head"><div><h1>\u{1F3AE} LITE-GAMES</h1><div class="sub">Controlo do Enigma da Esfinge e da conta da casa.</div></div></div>
+    <div class="arena-sub" style="text-align:center;margin-top:8px">Escolha 3 iguais para limpar a barra. Pe\xE7as tapadas ficam escuras \u2014 liberte-as primeiro.</div>`}},ArenaAdmin={async load(){const box=document.getElementById("arena-admin-box");if(!box)return;const[r,c,e]=await Promise.all([supabaseClient.rpc("arena_admin_resumo"),supabaseClient.from("arena_config").select("*").eq("id",1).maybeSingle(),supabaseClient.rpc("arena_admin_enigmas")]);if(r.error){box.innerHTML='<div class="card"><h3>Sem acesso</h3><p class="sub">'+Arena.esc(r.error.message)+"</p></div>";return}const s=r.data,k=c.data||{},en=e.data||[],mt=n=>Arena.mt(n),kp=(l,v)=>`<div class="kpi-card"><div class="lbl">${l}</div><div class="val">${v}</div></div>`,f=(id,l,v)=>`<label style="font-size:12px">${l}<input id="aa-${id}" type="number" step="any" value="${v}" style="width:100%;margin-top:4px"></label>`;box.innerHTML=`<div class="page-head"><div><h1>\u{1F3AE} LITE-GAMES</h1><div class="sub">Controlo do Enigma da Esfinge e da conta da casa.</div></div></div>
     <div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${kp("\u{1F3E6} Saldo da casa",mt(s.saldo_casa))}${kp("\u{1F3AF} Apostado",mt(s.apostado))}${kp("\u{1F4B8} Pago",mt(s.pago))}${kp("\u{1F4C8} Lucro da casa",mt(s.apostado-s.pago))}${kp("\u{1F3B2} Partidas",s.partidas)}${kp("\u2705 Taxa de acerto",s.taxa_acerto+"%")}${kp("\u{1F465} Jogadores",s.jogadores)}</div>
     <div class="card"><h3>\u{1F40D} Cobras \u2014 receita da casa (conta LitePay do painel)</h3><div class="sub">Tocar na parede vermelha ou ser comido por um bot LitePay faz o valor reverter para a conta LitePay da casa.</div><div class="kpi-row" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${kp("\u{1F40D} Partidas",s.cobras_partidas||0)}${kp("\u{1F7E5} Mortes na parede",s.cobras_parede||0)}${kp("\u{1F916} Comidos por bot",s.cobras_bot||0)}${kp("\u{1F4B0} Revertido \xE0 casa",mt(s.cobras_perdido||0))}</div></div>
     <div class="card"><h3>\u2699\uFE0F Regras do jogo</h3><div class="sub">Se a taxa de acerto passar de ~66% com \xD71,5, a casa perde dinheiro: baixe o multiplicador ou adicione enigmas mais dif\xEDceis.</div>
@@ -5767,7 +5767,7 @@ const SnakeM={
   },
   redrawPick(){
     const e=$("sm-pick");if(e)e.innerHTML=this.picker();
-    const b=$("sm-go-real");if(b)b.textContent=this.imortais()?"Entrar em teste (sem dinheiro)":"Entrar com "+MT(this.sel.stake);
+    const b=$("sm-go-real");if(b)b.textContent="Entrar com "+MT(this.sel.stake);
   },
   picker(){
     const c=cfg(),s=this.sel;
@@ -5783,7 +5783,7 @@ const SnakeM={
       '<div class="sm-pool"><div><small>Distribuído pela LITENET</small><b>2 000 000 MT</b></div><div><small>Ainda por recolher</small><b id="sm-pool">'+(inf?MT(inf.restante):"…")+'</b></div><div class="sm-bar"><i id="sm-pool-bar" style="width:'+(inf?clamp(100*inf.restante/inf.total,0,100):100)+'%"></i></div></div>'+
       '<div class="sm-how"><div><b>Recolha MT</b><span>Esferas maiores valem mais.</span></div><div><b>Saia quando quiser</b><span>Leva o que recolheu.</span></div><div><b>Elimine rivais</b><span>Fica com o valor deles.</span></div><div><b>Evite a parede</b><span>Perde tudo ao tocar.</span></div></div>'+
       '<div class="sm-lbl">Escolha a sua entrada</div><div id="sm-pick">'+this.picker()+"</div>"+
-      '<div class="sm-cta"><button id="sm-go-real" class="arena-btn" onclick="SnakeM.enter(true)">'+(this.imortais()?"Entrar em teste (sem dinheiro)":"Entrar com "+MT(this.sel.stake))+'</button></div>'+
+      '<div class="sm-cta"><button id="sm-go-real" class="arena-btn" onclick="SnakeM.enter(true)">'+("Entrar com "+MT(this.sel.stake))+'</button></div>'+
       '<div class="sm-live"><div class="sm-lbl">Recorde ao vivo</div><ol id="sm-live-l"></ol></div><div class="sm-foot">Levantamento para M-Pesa ou e-Mola: mínimo 250 MT.</div></div>';
   },
   shell(){
@@ -5791,10 +5791,8 @@ const SnakeM={
     const b=$("arena-body");if(b){b.dataset.lg2="snake";b.innerHTML='<div class="lg2"></div>'}
     this.root().innerHTML=this.lobbyHTML();this.loadInfo();this.lobbyLive();
   },
-  imortais(){try{return localStorage.getItem("ln_bots_imortais")==="1"}catch(e){return false}},
   async enter(real){
     if(this.busy)return;
-    if(this.imortais())real=false;
     if(this.closing){try{await this.closing}catch(e){}}
     const stake=this.sel.stake;
     this.stopLoop();
@@ -6147,7 +6145,6 @@ const SnakeM={
     this.die(s,by,why);
   },
   die(s,by,why){
-    if(!s.isP&&!this.real&&this.imortais())return;
     if(!s.alive)return;
     s.alive=false;
     const worth=this.val(s)+(s.isP?this.kv:0);
@@ -6404,7 +6401,7 @@ const SnakeM={
     const ov=$("sm-ov");
     if(ov){
       ov.innerHTML='<div class="sm-ovc"><div id="sm-head">'+head(0,null,true)+'</div><div class="sm-stats"><span>Tempo <b>'+Math.floor(secs/60)+":"+String(secs%60).padStart(2,"0")+"</b></span><span>Abates <b>"+this.kills+"</b></span><span>Recolhido <b>"+MT(acc)+'</b></span></div><div class="sm-lbl">Jogar de novo</div><div id="sm-pick">'+this.picker()+'</div>'+
-        '<div class="sm-cta"><button id="sm-go-real" class="arena-btn" onclick="SnakeM.enter(true)">'+(this.imortais()?"Entrar em teste (sem dinheiro)":"Entrar com "+MT(this.sel.stake))+'</button><button class="arena-btn arena-btn-ghost" onclick="SnakeM.leave()">Sair</button></div></div>';
+        '<div class="sm-cta"><button id="sm-go-real" class="arena-btn" onclick="SnakeM.enter(true)">'+("Entrar com "+MT(this.sel.stake))+'</button><button class="arena-btn arena-btn-ghost" onclick="SnakeM.leave()">Sair</button></div></div>';
       ov.hidden=false;
     }
     if(real&&this.pid){

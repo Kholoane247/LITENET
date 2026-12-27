@@ -5087,33 +5087,55 @@ background:radial-gradient(90% 55% at 50% -10%,#16223d 0%,#0a1020 55%,#060910 10
     var ka=this,B=ka.BC,f=function(n){return App.fmt(Number(n)||0)};
     if(!B.d&&!B.err&&!B.loading)setTimeout(function(){ka.loadBC()},0);
     var d=B.d;
-    var head='<div class="bk2-head"><h1>LITEPAY CENTER</h1><div class="sub">Todo o dinheiro e todas as cryptos da LITENET ficam acumulados aqui, repartidos pela conta de cada utilizador.</div></div>';
+    var head='<div class="bk2-head"><h1>LITEPAY CENTRAL</h1><div class="sub">Todo o dinheiro e todas as cryptos da LITENET ficam acumulados aqui, repartidos pela conta de cada utilizador. É a única LitePay do painel interno.</div></div>';
     if(B.err)return '<div class="bk2">'+head+'<div class="bk2-sec"><p class="hint">Não foi possível carregar: '+esc(B.err)+'</p><button class="lc-chip on" onclick="KholoaneAdmin.loadBC()">Tentar de novo</button></div></div>';
     if(!d)return '<div class="bk2">'+head+'<div class="bk2-sec"><p class="hint">A carregar…</p></div></div>';
-    var hid=(typeof BankUI!=="undefined")&&!!BankUI.hidden,bal=hid?"\u2022\u2022\u2022\u2022\u2022\u2022":f(d.saldo_central);
-    var sv=(typeof BankUI!=="undefined"&&BankUI.svg)||{};
-    var hero='<div class="bk2-hero"><div class="bk2-hero-top"><span class="bk2-lbl">Saldo total acumulado</span><div class="bk2-tools"><button aria-label="Mostrar/esconder saldo" onclick="BankUI.toggleHidden(\'central\')">'+(hid?sv.eyeoff:sv.eye)+'</button><button aria-label="Atualizar" onclick="KholoaneAdmin.loadBC()">\u27F3</button></div></div><div class="bk2-bal">'+bal+'</div><div class="bk2-subl">Atualizado '+esc(String(d.atualizado_em||"").slice(0,16).replace("T"," "))+'</div></div>';
+    window.__lpcData=d;
+    var m=(typeof BankUI!=="undefined")?BankUI.mask.bind(BankUI):function(x){return x};
+    var hero=LNUniv.hero({ctx:"central",label:"Saldo total acumulado",balance:f(d.saldo_central),sub:"Atualizado "+esc(String(d.atualizado_em||"").slice(0,16).replace("T"," ")),qr:false,actions:[
+      {icon:"send",label:"Enviar valor",on:"LGAdmin.goSend()"},
+      {icon:"coins",label:"Crypto",on:"LitePayCrypto.open('staff')"},
+      {icon:"layers",label:"Atualizar",on:"KholoaneAdmin.loadBC()"}]});
+    var L={investor:"Investidores",partner:"Parceiros",company:"Empresas",creator:"Criadores",user:"Utilizadores"};
+    var stats=[
+      {icon:"wallet",title:"Saldo da central",value:m(f(d.saldo_central)),vtone:"pos"},
+      {icon:"layers",title:"Total nas contas dos utilizadores",value:m(f(d.passivo_total))},
+      {icon:"receipt",title:"Cobertura",value:m(f(d.cobertura))},
+      {icon:"send",title:"Levantamentos pendentes",value:m(f(d.saques_pendentes))}];
+    var tipos=Object.keys(d.passivo_por_tipo||{}).map(function(k){return{icon:"layers",title:esc(L[k]||k),value:m(f(d.passivo_por_tipo[k]))}});
+    var mov=(d.movimentos||[]).map(function(x){var out=(x.sinal||0)<0;return{icon:out?"send":"down",tone:out?"neg":"pos",title:esc(String(x.note||x.type)),sub:esc(String(x.created_at||"").slice(0,16).replace("T"," ")),value:(out?"−":"+")+f(x.amount),vtone:out?"":"pos"}});
     var nf=function(n){return (Number(n)||0).toLocaleString("pt-MZ",{minimumFractionDigits:0,maximumFractionDigits:8})};
     var res=(B.cr&&B.cr.reserves)||[];
     var lis=res.map(function(r){
-      return '<li><span class="bk2-ic">'+(window.LPA_IMG?LPA_IMG(String(r.currency).replace(/^WBTC$/,"BTC").replace(/^WETH$/,"ETH").replace(/^USDT.*/,"USDT"),26):esc(String(r.currency).slice(0,3)))+'</span><div><div class="bk2-t">'+esc(String(r.currency).replace("_"," "))+'</div><div class="bk2-s">Reserva real: '+(r.real==null?"\u2014":nf(r.real))+'</div></div><div class="bk2-v">'+(hid?"\u2022\u2022\u2022\u2022":nf(r.virtual))+'</div></li>';
+      return '<li><span class="bk2-ic">'+(window.LPA_IMG?LPA_IMG(String(r.currency).replace(/^WBTC$/,"BTC").replace(/^WETH$/,"ETH").replace(/^USDT.*/,"USDT"),26):esc(String(r.currency).slice(0,3)))+'</span><div><div class="bk2-t">'+esc(String(r.currency).replace("_"," "))+'</div><div class="bk2-s">Reserva real: '+(r.real==null?"\u2014":nf(r.real))+'</div></div><div class="bk2-v">'+m(nf(r.virtual))+'</div></li>';
     });
-    var cs=BK2.sec("s7","Crypto","Todas as cryptos dos utilizadores est\xE3o acumuladas neste banco central.",
-      B.crErr?'<p class="hint">N\xE3o foi poss\xEDvel ler as cryptos: '+esc(B.crErr)+'</p>':lis.length?'<ul class="bk2-list">'+lis.join("")+'</ul>':'<div class="bk2-empty">Ainda sem cryptos acumuladas.</div>');
-    return '<div class="bk2">'+head+hero+cs+'</div>';
+    var cs=BK2.sec("s7","Crypto","Todas as cryptos dos utilizadores estão acumuladas neste banco central.",
+      B.crErr?'<p class="hint">Não foi possível ler as cryptos: '+esc(B.crErr)+'</p>':lis.length?'<ul class="bk2-list">'+lis.join("")+'</ul>':'<div class="bk2-empty">Ainda sem cryptos acumuladas.</div>');
+    var mine="";
+    if((ka.myWalletTotal>0)||((ka.myWithdrawals||[]).length)){
+      mine=BK2.sec("","As minhas comissões","Comissões ganhas como equipa LITENET.",BK2.list([
+        {icon:"layers",title:"Total ganho",value:m(f(ka.myWalletTotal))},
+        {icon:"wallet",title:"Disponível",value:m(f(ka.myWalletAvailable)),vtone:"pos"},
+        {icon:"receipt",title:"Já levantado",value:m(f(ka.myWalletPaid))}]));
+    }
+    setTimeout(function(){try{LGAdmin.centralTools()}catch(e){}},0);
+    return '<div class="bk2">'+head+hero+BK2.sec("s7","Resumo",null,BK2.list(stats))+BK2.sec("","Por tipo de conta",null,BK2.list(tipos,"Sem saldos nas contas."))+BK2.sec("","Movimentos recentes",null,BK2.list(mov,"Sem movimentos."))+cs+mine+'</div><div class="card" id="lga-send"></div><div class="card" id="lga-cfg"></div>';
   }
+  
   function hookCenter(){
     try{
       var K=KholoaneAdmin;
       K.renderBC=renderBCPro;
       var nv=K.navItems;
       if(typeof nv==="function"&&!nv.__ln){
-        var wn=function(){return nv.apply(this,arguments).filter(function(x){return x.id!=="central"}).map(function(x){return x.id==="bcentral"?Object.assign({},x,{label:"LITEPAY CENTER"}):x})};
+        var wn=function(){var a=nv.apply(this,arguments).filter(function(x){return x.id!=="central"&&x.id!=="mybank"}).map(function(x){return x.id==="bcentral"?Object.assign({},x,{label:"LitePay Central"}):x});
+          try{(window.LGAdmin&&LGAdmin.navExtra?LGAdmin.navExtra():[]).forEach(function(e){var k=a.findIndex(function(x){return x.id===e.after});a.splice(k<0?a.length:k+1,0,e.item)})}catch(_){}
+          return a};
         wn.__ln=1;K.navItems=wn;
       }
       var rt=K.renderTabHTML;
       if(typeof rt==="function"&&!rt.__ln){
-        var wr=function(){if(this.activeTab==="central")this.activeTab="bcentral";return rt.apply(this,arguments)};
+        var wr=function(){if(this.activeTab==="central"||this.activeTab==="mybank")this.activeTab="bcentral";if(window.LGAdmin&&LGAdmin.isTab&&LGAdmin.isTab(this.activeTab))return LGAdmin.tab(this.activeTab);return rt.apply(this,arguments)};
         wr.__ln=1;K.renderTabHTML=wr;
       }
     }catch(_){}
@@ -8225,21 +8247,26 @@ var G=window.LGAdmin={
   loadEv:async function(){var b=$("lga-pay-ev");if(!b)return;
     try{var l=await rpc("admin_payment_events",{p_limit:60});b.innerHTML=l.length?l.map(function(e){return'<div style="padding:4px 0;border-bottom:1px solid var(--border)"><b>'+E(e.source)+' · '+E(e.event)+'</b>'+(e.http?' ('+e.http+')':"")+' · '+E(e.reference||"")+'<div>'+dfmt(e.created_at)+(e.detail?' · '+E(e.detail):"")+'</div></div>'}).join(""):"Ainda sem eventos registados. Aparecem aqui assim que o PaySuite chamar o sistema."}catch(er){b.textContent=msgErr(er)}},
 
-  /* ---------- Novos utilizadores + mensagem direta ---------- */
-  paintUsers:function(){var b=$("lga-usr");if(!b)return;
-    b.innerHTML='<h3>👥 Novos utilizadores</h3><p class="sub">Quem acabou de se inscrever. Pode enviar-lhe uma mensagem direta: ela aparece no chat «Suporte» do LITECHAT dele.</p><div id="lga-usr-sum"></div>'
-    +'<div style="margin:8px 0"><select id="lga-usr-d" '+IN+' onchange="LGAdmin.loadUsers()"><option value="1">Últimas 24 horas</option><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select></div><div id="lga-usr-l"></div>';
-    G.loadUsers()},
-  loadUsers:async function(){var l=$("lga-usr-l");if(!l)return;l.innerHTML='<p class="sub">A carregar…</p>';
-    try{var d=await rpc("admin_recent_signups",{p_days:parseInt(($("lga-usr-d")||{}).value||"30",10),p_limit:100}),t=d.totals||{};
-      var sm=$("lga-usr-sum");if(sm)sm.innerHTML='<span class="sub"><b>'+(t.h24||0)+'</b> nas últimas 24 h · <b>'+(t.d7||0)+'</b> nos últimos 7 dias · <b>'+(t.total||0)+'</b> no total</span>';
-      S.users=d.rows||[];var now=Date.now();
-      l.innerHTML=S.users.length?'<div style="display:grid;gap:8px">'+S.users.map(function(u,i){var nw=now-new Date(u.created_at)<864e5;
-        return'<div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div style="min-width:0"><strong>'+E(u.name||u.email||"Utilizador")+'</strong>'+(nw?' <span style="padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#22c55e22;color:#22c55e">Novo</span>':"")
-        +'<div class="sub">'+E(u.email||"")+(u.phone?' · '+E(u.phone):"")+'</div><div class="sub">'+E(u.kind)+' · inscreveu-se '+dfmt(u.created_at)+(u.last_sign_in_at?' · última entrada '+dfmt(u.last_sign_in_at):"")+(u.confirmed?"":" · e-mail por confirmar")+'</div>'
-        +'<div class="sub">'+(u.paid_any?"Já fez um pagamento · ":"")+(u.staff_wrote?"Já falámos com ele":"Ainda sem mensagem nossa")+(u.user_wrote?" · escreveu ao suporte":"")+'</div></div>'
-        +'<button class="btn btn-primary" onclick="LGAdmin.msgU('+i+')">Mensagem</button></div>'}).join("")+'</div>':'<p class="sub">Ninguém se inscreveu neste período.</p>'
-    }catch(e){l.innerHTML='<p class="sub">'+E(msgErr(e))+'</p>'}},
+  /* ---------- Utilizadores: lista completa, mensagem e ajuda com a conta ---------- */
+  paintUsers:function(){var b=$("lga-usr");if(!b)return;S.uoff=0;S.users=[];
+    b.innerHTML='<h3>👥 Todos os utilizadores</h3><p class="sub">Todos os que estão na plataforma, do mais recente para o mais antigo. Quem se inscreve aparece aqui sozinho e a equipa é avisada. Pode enviar mensagem pelo LITECHAT e ajudar quem perdeu a palavra-passe.</p><div id="lga-usr-sum" class="sub"></div>'
+    +'<div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin:8px 0"><input id="lga-usr-q" '+IN+' placeholder="Procurar por nome, e-mail ou telefone" oninput="LGAdmin.uSearch()" autocomplete="off"><select id="lga-usr-k" '+IN+' onchange="LGAdmin.loadUsers()"><option value="">Todos os tipos</option><option value="jogador">Jogadores</option><option value="empresa">Empresas</option><option value="parceiro">Parceiros</option><option value="utilizador">Outros</option></select></div><div id="lga-usr-l"></div><div id="lga-usr-more" style="margin-top:8px"></div>';
+    G.loadUsers();G.seen()},
+  uSearch:function(){clearTimeout(S.ut);S.ut=setTimeout(function(){G.loadUsers()},350)},
+  loadUsers:async function(more){var l=$("lga-usr-l");if(!l)return;
+    if(!more){S.uoff=0;S.users=[];l.innerHTML='<p class="sub">A carregar…</p>';
+      rpc("admin_signup_pulse").then(function(p){var sm=$("lga-usr-sum");if(sm)sm.innerHTML='<b>'+(p.total||0)+'</b> utilizadores no total · <b>'+(p.h24||0)+'</b> nas últimas 24 h · <b>'+(p.d7||0)+'</b> nos últimos 7 dias';S.pbase=p.total}).catch(function(){})}
+    try{var d=await rpc("admin_users_list",{p_search:($("lga-usr-q")||{}).value||null,p_kind:($("lga-usr-k")||{}).value||null,p_limit:40,p_offset:S.uoff||0});
+      S.users=(S.users||[]).concat(d.rows||[]);S.uoff=S.users.length;S.utotal=d.total||0;G.paintUserRows()}
+    catch(e){l.innerHTML='<p class="sub">'+E(msgErr(e))+'</p>'}},
+  paintUserRows:function(){var l=$("lga-usr-l"),mo=$("lga-usr-more");if(!l)return;var now=Date.now();
+    l.innerHTML=S.users.length?'<div style="display:grid;gap:8px">'+S.users.map(function(u,i){var nw=now-new Date(u.created_at)<864e5;
+      var tag=function(t,c){return' <span style="padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:'+c+'22;color:'+c+'">'+t+'</span>'};
+      return'<div style="border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><div style="min-width:0;flex:1 1 240px"><strong>'+E(u.name||u.email||"Utilizador")+'</strong>'+(nw?tag("Novo","#22c55e"):"")+(u.banned?tag("Suspenso","#ef4444"):"")+(u.confirmed?"":tag("E-mail por confirmar","#f59e0b"))+(u.is_staff?tag("Equipa","#6366f1"):"")
+      +'<div class="sub">'+E(u.email||"")+(u.phone?' · '+E(u.phone):"")+'</div><div class="sub">'+E(u.kind)+' · inscreveu-se '+dfmt(u.created_at)+(u.last_sign_in_at?' · última entrada '+dfmt(u.last_sign_in_at):"")+'</div>'
+      +'<div class="sub">'+(u.paid_any?"Já fez um pagamento · ":"")+(u.staff_wrote?"Já falámos com ele":"Ainda sem mensagem nossa")+(u.user_wrote?" · escreveu ao suporte":"")+'</div></div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary" onclick="LGAdmin.msgU('+i+')">Mensagem</button>'+(u.is_staff?"":'<button class="btn btn-ghost" onclick="LGAdmin.manU('+i+')">Gerir</button>')+'</div></div>'}).join("")+'</div>':'<p class="sub">Nenhum utilizador encontrado.</p>';
+    if(mo)mo.innerHTML=S.users.length<(S.utotal||0)?'<button class="btn btn-ghost" onclick="LGAdmin.loadUsers(true)">Mostrar mais ('+S.users.length+' de '+S.utotal+')</button>':(S.users.length?'<span class="sub">'+S.users.length+' utilizador(es) mostrados</span>':"")},
   msgU:function(i){var u=S.users[i];if(!u)return;if(!window.LNSupport||!LNSupport.mod){toast("O chat de suporte não está disponível.","\u26A0\uFE0F");return}
     var nome=String(u.name||"").trim().split(/\s+/)[0]||"";
     LNSupport.mod('<h3>Mensagem para '+E(u.name||u.email)+'</h3><p class="lns-sub">'+E(u.email||"")+'. A mensagem aparece no chat «Suporte» do LITECHAT dele, com o selo de verificado.</p><textarea id="lga-um" maxlength="1500" rows="5" style="width:100%;box-sizing:border-box;margin:6px 0;padding:11px 12px;border-radius:10px;border:1px solid #27405f;background:#0f2038;color:#e8eef8;font:14px system-ui;resize:vertical">Olá'+(nome?" "+E(nome):"")+'! Bem-vindo(a) à LITENET. Se precisar de ajuda com a sua conta, os jogos ou a LitePay, responda aqui e a nossa equipa ajuda.</textarea><div class="lns-err" id="lga-um-e"></div><div class="lns-mb"><button class="p" id="lga-um-go" onclick="LGAdmin.sendU('+i+')">Enviar mensagem</button><button onclick="LNSupport.modx()">Cancelar</button></div>');
@@ -8247,8 +8274,67 @@ var G=window.LGAdmin={
   sendU:async function(i){var u=S.users[i],t=$("lga-um"),e=$("lga-um-e"),b=$("lga-um-go");if(!u||!t)return;var txt=t.value.trim();
     if(!txt){if(e)e.textContent="Escreva a mensagem.";return}
     if(b){b.disabled=true;b.textContent="A enviar…"}
-    try{await rpc("support_chat_reply",{p_user:u.id,p_body:txt});LNSupport.modx();toast("Mensagem enviada a "+(u.name||u.email)+".","\u2705");u.staff_wrote=true;G.loadUsers()}
+    try{await rpc("support_chat_reply",{p_user:u.id,p_body:txt});LNSupport.modx();toast("Mensagem enviada a "+(u.name||u.email)+".","\u2705");u.staff_wrote=true;G.paintUserRows()}
     catch(er){if(b){b.disabled=false;b.textContent="Enviar mensagem"}if(e)e.textContent=msgErr(er)}},
+  /* gerir conta: palavra-passe perdida, suspender, confirmar e-mail */
+  callAdmin:async function(action,u,extra){
+    var body=Object.assign({action:action,user_id:u.id,redirect:location.origin+location.pathname},extra||{});
+    var x=await supabaseClient.functions.invoke("admin-users",{body:body});
+    if(x.error){var m=x.error.message;try{var j=await x.error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
+    if(x.data&&x.data.error)throw new Error(x.data.error);return x.data},
+  manU:function(i){var u=S.users[i];if(!u)return;if(!window.LNSupport||!LNSupport.mod)return;
+    LNSupport.mod('<h3>Gerir conta</h3><p class="lns-sub"><b>'+E(u.name||u.email)+'</b><br>'+E(u.email||"")+(u.banned?'<br><span style="color:#ff8f99">Conta suspensa</span>':"")+'</p>'
+    +'<div class="lns-sub" style="font-weight:700;margin-top:4px">Perdeu a palavra-passe?</div><div class="lns-mb" style="flex-direction:column">'
+    +'<button class="p" onclick="LGAdmin.uAct('+i+',\'send_reset\')">Enviar e-mail de recuperação</button>'
+    +'<button onclick="LGAdmin.uAct('+i+',\'chat_link\')">Enviar link de recuperação pelo LITECHAT</button>'
+    +'<button onclick="LGAdmin.uAct('+i+',\'temp_pw\')">Definir palavra-passe temporária</button></div>'
+    +'<div class="lns-sub" style="font-weight:700;margin-top:12px">Conta</div><div class="lns-mb" style="flex-direction:column">'
+    +(u.banned?'<button onclick="LGAdmin.uAct('+i+',\'unban\')">Reativar conta</button>':'<button onclick="LGAdmin.uAct('+i+',\'ban\')">Suspender conta</button>')
+    +(u.confirmed?"":'<button onclick="LGAdmin.uAct('+i+',\'confirm_email\')">Confirmar e-mail</button>')+'</div>'
+    +'<div class="lns-err" id="lga-ma-e"></div><div class="lns-mb"><button onclick="LNSupport.modx()">Fechar</button></div>')},
+  uAct:async function(i,k){var u=S.users[i];if(!u)return;var er=$("lga-ma-e");if(er)er.textContent="";
+    var conf=async function(m,t,ok){return window.LNConfirm?await LNConfirm(m,{icon:"\u{1F511}",title:t,ok:ok}):true};
+    try{
+      if(k==="send_reset"){if(!(await conf("Enviar um e-mail de recuperação de palavra-passe para "+u.email+"?","Recuperar palavra-passe","Enviar")))return;
+        await G.callAdmin("send_reset",u);LNSupport.modx();toast("E-mail de recuperação enviado para "+u.email+".","\u2705")}
+      else if(k==="chat_link"){if(!(await conf("Gerar um link de recuperação e enviá-lo a "+(u.name||u.email)+" pelo LITECHAT?","Link de recuperação","Enviar")))return;
+        var r=await G.callAdmin("reset_link",u);
+        await rpc("support_chat_reply",{p_user:u.id,p_body:"Olá! Para criar uma nova palavra-passe, abra este link (é pessoal e expira em pouco tempo):\n"+r.link});
+        u.staff_wrote=true;LNSupport.modx();toast("Link enviado pelo LITECHAT.","\u2705");G.paintUserRows()}
+      else if(k==="temp_pw"){if(!(await conf("Definir uma palavra-passe temporária para "+(u.name||u.email)+"? A palavra-passe atual deixa de funcionar.","Palavra-passe temporária","Definir")))return;
+        var al="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789",a=new Uint32Array(10);crypto.getRandomValues(a);var pw="";for(var n=0;n<10;n++)pw+=al[a[n]%al.length];
+        await G.callAdmin("set_password",u,{password:pw});
+        LNSupport.mod('<h3>Palavra-passe temporária</h3><p class="lns-sub">Defina-a por um canal seguro (por exemplo por telefone) e peça a '+E(u.name||u.email)+' que a mude logo após entrar. <b>Não será mostrada outra vez.</b></p><input id="lga-pw" readonly value="'+pw+'" style="font:700 20px monospace;text-align:center;letter-spacing:2px"><div class="lns-mb"><button class="p" onclick="var e=document.getElementById(\'lga-pw\');e.select();try{navigator.clipboard.writeText(e.value)}catch(x){document.execCommand(\'copy\')}this.textContent=\'Copiada\'">Copiar</button><button onclick="LNSupport.modx()">Fechar</button></div>')}
+      else if(k==="ban"){if(!(await conf("Suspender a conta de "+(u.name||u.email)+"? Deixa de conseguir entrar.","Suspender conta","Suspender")))return;
+        await G.callAdmin("ban",u);u.banned=true;LNSupport.modx();toast("Conta suspensa.","\u2705");G.paintUserRows()}
+      else if(k==="unban"){await G.callAdmin("unban",u);u.banned=false;LNSupport.modx();toast("Conta reativada.","\u2705");G.paintUserRows()}
+      else if(k==="confirm_email"){await G.callAdmin("confirm_email",u);u.confirmed=true;LNSupport.modx();toast("E-mail confirmado.","\u2705");G.paintUserRows()}
+    }catch(e){var m=msgErr(e);if(er)er.textContent=m;else toast(m,"\u26A0\uFE0F")}},
+  /* avisa a equipa quando entra um novo utilizador */
+  pulse:async function(){if(document.hidden||!document.getElementById("ka-sidebar"))return;
+    try{var p=await rpc("admin_signup_pulse");
+      if(S.pbase==null){S.pbase=p.total;return}
+      if(p.total>S.pbase){var n=p.total-S.pbase;S.pbase=p.total;S.newN=(S.newN||0)+n;
+        toast("Novo utilizador: "+(p.latest_name||p.latest_email||"")+(n>1?" (+"+(n-1)+")":""),"\u{1F464}");
+        try{KholoaneAdmin.renderSidebarNav()}catch(e){}
+        if(window.KholoaneAdmin&&KholoaneAdmin.activeTab==="lgusers")G.loadUsers()}}catch(e){}},
+  seen:function(){if(S.newN){S.newN=0;try{KholoaneAdmin.renderSidebarNav()}catch(e){}}},
+  /* menu do painel interno: novas áreas */
+  navExtra:function(){return[
+    {after:"supchat",item:{g:"Clientes",id:"lgusers",label:"Utilizadores",badge:S.newN||0}},
+    {after:"payments",item:{g:"Financeiro",id:"lgpays",label:"Pagamentos PaySuite"}},
+    {after:"arena",item:{g:"Conteúdos",id:"lgshop",label:"Shop LITE-GAMES"}}]},
+  tab:function(id){
+    var T={lgusers:["Utilizadores","Todos os utilizadores da plataforma, novos registos e ajuda com a conta.",'<div class="card" id="lga-usr"></div>',"paintUsers"],
+      lgpays:["Pagamentos PaySuite","Tudo o que passa pelo checkout: pagos, pendentes e falhados.",'<div class="card" id="lga-pay"></div>',"paintPay"],
+      lgshop:["Shop LITE-GAMES","Prémios, skins e pedidos de entrega.",'<div class="card" id="lga-prem"></div><div class="card" id="lga-skin"></div><div class="card" id="lga-ped"></div>',"shop"]}[id];
+    if(!T)return"";
+    setTimeout(function(){if(T[3]==="shop"){G.loadPremios();G.loadSkins();G.loadPedidos()}else G[T[3]]()},0);
+    return'<div class="page-head"><div><h1>'+T[0]+'</h1><div class="sub">'+T[1]+'</div></div></div>'+T[2]},
+  isTab:function(id){return id==="lgusers"||id==="lgpays"||id==="lgshop"},
+  centralTools:function(){G.paintSend();G.loadCfg()},
+  goSend:function(){var e=$("lga-send");if(e&&e.scrollIntoView)e.scrollIntoView({behavior:"smooth",block:"start"})},
+
   /* ---------- Shop da LITE-GAMES: prémios, skins e pedidos (sem programar) ---------- */
   loadPremios:async function(){var b=$("lga-prem");if(!b)return;
     try{S.premios=await rpc("game_admin_all_prizes");G.paintPremios()}catch(e){b.innerHTML='<h3>Shop · Prémios</h3><p class="sub">'+E(e.message)+'</p>'}},
@@ -8326,6 +8412,11 @@ var G=window.LGAdmin={
     if(st==="cancelado"&&!(await ask("Cancelar o pedido e devolver o valor ao utilizador?","Reembolsar")))return;
     try{await rpc("game_admin_set_order_status",{p_id:id,p_status:st,p_tracking:($("lga-o-tr-"+id)||{}).value||null,p_note:($("lga-o-nt-"+id)||{}).value||null});toast("Pedido atualizado.","\u2705");G.loadPedidos();G.loadPremios()}catch(e){toast(msgErr(e),"\u26A0\uFE0F")}}
 };
+try{var _oh=BankUI.history;BankUI.history=function(ctx){
+  if(ctx==="central"){var d=window.__lpcData||{},it=(d.movimentos||[]).map(function(x){var out=(x.sinal||0)<0;return{icon:out?"send":"down",tone:out?"neg":"pos",title:E(String(x.note||x.type)),sub:E(String(x.created_at||"").slice(0,16).replace("T"," ")),value:(out?"−":"+")+MT(x.amount),vtone:out?"":"pos"}});this.openSheet("Movimentos",BK2.list(it,"Sem movimentos."));return}
+  return _oh.apply(this,arguments)}}catch(e){}
+setInterval(function(){G.pulse()},30000);setTimeout(function(){G.pulse()},5000);
+window.LGAdmin=G;
 var _p=LPC.paint;
 LPC.paint=function(box,d){_p.call(this,box,d);try{G.mount(box)}catch(e){console.error("LGAdmin",e)}};
 })();

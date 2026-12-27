@@ -7583,9 +7583,9 @@ function woodTex(){
 }
 function initThree(){
   const T=THREE,cv=$("bl-cv");
-  const r=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"high-performance"});
-  r.setPixelRatio(Math.min(window.devicePixelRatio||1,2));r.setSize(cv.clientWidth,cv.clientHeight,false);
-  r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;
+  const r=new T.WebGLRenderer({canvas:cv,antialias:!matchMedia("(pointer:coarse)").matches,powerPreference:"high-performance"});
+  r.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia("(pointer:coarse)").matches?1.25:1.75));r.setSize(cv.clientWidth,cv.clientHeight,false);
+  r.shadowMap.enabled=!matchMedia("(pointer:coarse)").matches;r.shadowMap.type=T.PCFShadowMap;r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.0;
   const sc=new T.Scene();sc.background=new T.Color(0x070b10);sc.fog=new T.Fog(0x070b10,4,11);
   const cam=new T.PerspectiveCamera(38,cv.clientWidth/cv.clientHeight,0.03,30);
   G.renderer=r;G.scene=sc;G.camera=cam;G.camPos=new T.Vector3(0,3,0);G.camTgt=new T.Vector3();G.camUp=new T.Vector3(0,0,-1);
@@ -7619,9 +7619,9 @@ function initThree(){
   const leg=new T.CylinderGeometry(0.07,0.09,0.8,12);
   for(const sx of[-1,1])for(const sz of[-1,1]){const m=new T.Mesh(leg,wm);m.position.set(sx*(L/2+0.1),-0.42,sz*(W/2+0.1));m.castShadow=true;sc.add(m)}
   // bolas
-  G.mesh=[];const gm=new T.SphereGeometry(R,40,28);
+  G.mesh=[];const gm=new T.SphereGeometry(R,24,18);
   for(let i=0;i<16;i++){
-    const mt=new T.MeshPhysicalMaterial({map:ballTex(i),roughness:0.12,metalness:0,clearcoat:1,clearcoatRoughness:0.06,reflectivity:0.6});
+    const mt=new T.MeshStandardMaterial({map:ballTex(i),roughness:0.15,metalness:0});
     const m=new T.Mesh(gm,mt);m.castShadow=true;m.receiveShadow=false;
     m.quaternion.setFromEuler(new T.Euler(Math.random()*6,Math.random()*6,Math.random()*6));
     sc.add(m);G.mesh.push(m);
@@ -7775,7 +7775,7 @@ function playFrames(rp){
 }
 function stepAnim(now){
   const a=G.anim;if(!a)return;
-  const el=(now-a.t0)/1000*1.7,fd=0.016,fr=a.rp.frames,fi=el/fd,i=Math.floor(fi);
+  const el=(now-a.t0)/1000*2.1,fd=0.016,fr=a.rp.frames,fi=el/fd,i=Math.floor(fi);
   while(a.ev<a.rp.events.length&&a.rp.events[a.ev][0]/1000<=el){const e=a.rp.events[a.ev++];if(e[1]==="b")Snd.ball(e[2]);else if(e[1]==="r")Snd.rail(e[2]);else Snd.pocket()}
   if(i>=fr.length-1){applyFrame(fr[fr.length-1]);G.anim=null;a.res();return}
   const f0=fr[i],f1=fr[i+1],k=fi-i,mix=f0.map((p,j)=>[p[0]+(f1[j][0]-p[0])*k,p[1]+(f1[j][1]-p[1])*k,f1[j][2]]);
@@ -7825,7 +7825,7 @@ function loop(now){
   // bolas a cair
   for(const i in G.sink){const m=G.mesh[i],p=(now-G.sink[i])/320;if(p>=1){m.visible=false;continue}m.position.y=R-p*0.09;m.scale.setScalar(1-p*0.35)}
   updateCam(dt);
-  G.renderer.render(G.scene,G.camera);
+  if(G.anim||G.strike||(G.odd=!G.odd))G.renderer.render(G.scene,G.camera);
   if(((now/250)|0)!==G.clk){G.clk=(now/250)|0;clock()}
 }
 

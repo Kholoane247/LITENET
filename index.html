@@ -5783,8 +5783,9 @@ const SnakeM={
       '<div class="sm-pool"><div><small>Distribuído pela LITENET</small><b>2 000 000 MT</b></div><div><small>Ainda por recolher</small><b id="sm-pool">'+(inf?MT(inf.restante):"…")+'</b></div><div class="sm-bar"><i id="sm-pool-bar" style="width:'+(inf?clamp(100*inf.restante/inf.total,0,100):100)+'%"></i></div></div>'+
       '<div class="sm-how"><div><b>Recolha MT</b><span>Esferas maiores valem mais.</span></div><div><b>Saia quando quiser</b><span>Leva o que recolheu.</span></div><div><b>Elimine rivais</b><span>Fica com o valor deles.</span></div><div><b>Evite a parede</b><span>Perde tudo ao tocar.</span></div></div>'+
       '<div class="sm-lbl">Escolha a sua entrada</div><div id="sm-pick">'+this.picker()+"</div>"+
+      '<div style="font-size:12px;opacity:.7;text-align:center;margin:8px 0">As outras cobras são do sistema, não são pessoas.</div>'+
       '<div class="sm-cta"><button id="sm-go-real" class="arena-btn" onclick="SnakeM.enter(true)">'+(this.imortais()?"Entrar em teste (sem dinheiro)":"Entrar com "+MT(this.sel.stake))+'</button></div>'+
-      '<div class="sm-live"><div class="sm-lbl">Top 10 a jogar agora</div><ol id="sm-live-l"></ol></div><div class="sm-foot">Os 🤖 são robôs da plataforma, não são pessoas. Caçam apenas os jogadores, são difíceis de eliminar e, se o eliminarem, perde a entrada. Ganho com esferas e robôs: até 1 MT por segundo e 3× a entrada por partida, máximo 500 MT por dia (sujeito ao limite diário da plataforma). Levantamento para M-Pesa ou e-Mola: mínimo 250 MT.</div></div>';
+      '<div class="sm-live"><div class="sm-lbl">Top 10 a jogar agora</div><ol id="sm-live-l"></ol></div><div class="sm-foot">As cobras do sistema são difíceis de eliminar e, se o eliminarem, perde a entrada. Ganho com esferas e cobras do sistema: até 1 MT por segundo e 3× a entrada por partida, máximo 500 MT por dia (sujeito ao limite diário da plataforma). Levantamento para M-Pesa ou e-Mola: mínimo 250 MT.</div></div>';
   },
   shell(){
     this.stopLoop();this.unbind();
@@ -5829,7 +5830,7 @@ const SnakeM={
     for(let i=0;i<this.orbMax;i++)this.spawnOrb();
     this.RUN.forEach((t,k)=>{for(let i=0;i<t.n;i++)this.spawnRunner(k)});
     this.p=this.spawn(true);this.snakes.push(this.p);
-    for(let i=0;i<this.BOTS;i++){let b=this.spawn(false);for(let t=0;this.calm()&&t<40&&b.seg.some(q=>this.room(b,q.x,q.y)<0);t++)b=this.spawn(false);this.snakes.push(b)}
+    for(let i=0;i<this.BOTS;i++){let b=this.spawn(false);for(let t=0;t<40&&b.seg.some(q=>this.room(b,q.x,q.y)<0);t++)b=this.spawn(false);this.snakes.push(b)}
     this.cam={x:this.p.seg[0].x,y:this.p.seg[0].y,z:.7};
     this.bind();this.resize();this.running=true;this.last=performance.now();
     this.refreshItems();
@@ -5929,7 +5930,7 @@ const SnakeM={
     }
     const ang=rnd(0,Math.PI*2),zz=this.sizeOf(bs),len=zz.len,r=zz.r;
     const ag=Math.random(),aggr=ag<.1?rnd(.7,.8):ag<.5?rnd(.8,.92):rnd(.92,1);
-    const s={isP,name:isP?(Arena.player&&Arena.player.nickname||"Você"):"🤖 "+this.takeName(),
+    const s={isP,name:isP?(Arena.player&&Arena.player.nickname||"Você"):this.takeName(),
       col:isP?"#4cc9ff":pick(this.COLS),skin:(window.LGSkins?LGSkins.forSnake(isP):null),ang,tang:ang,len,r,base:r,stake:bs,col_:isP?0:rnd(0,bs*.04),seg:[],alive:true,sp:3,think:rnd(0,10),bt:bt,
       shield:isP?0:(Math.random()<.3?6:0),helmet:!isP&&Math.random()<.25,flag:!isP&&Math.random()<.2,laserT:0,prot:2.5,cutCd:0,
       aggr,sk:rnd(.45,1),greed:rnd(.5,1.2),side:Math.random()<.5?-1:1,tgt:null,tgtT:0,wander:0,cutT:0,cutAng:0,mode:"forage",boostNow:false,rage:0,strat:Math.random()<.5?"ring":"cut",slot:rnd(0,6.283),ring:rnd(330,470)};
@@ -5997,7 +5998,7 @@ const SnakeM={
     }
     if(Math.random()<.1*(1-sk))danger*=.4;
     /* lootiro: dinheiro solto na arena atrai todos, e é uma corrida */
-    {let bl=null,bsc=0;for(const l of this.real?[]:this.loot){const dx=l.x-h.x,dy=l.y-h.y;if(Math.abs(dx)>900||Math.abs(dy)>900)continue;const d=Math.hypot(dx,dy),sc=(l.v*30+8)/(d+60);if(sc>bsc){bsc=sc;bl=l}}
+    {let bl=null,bsc=0;for(const l of this.loot){const dx=l.x-h.x,dy=l.y-h.y;if(Math.abs(dx)>900||Math.abs(dy)>900)continue;const d=Math.hypot(dx,dy),sc=(l.v*30+8)/(d+60);if(sc>bsc){bsc=sc;bl=l}}
       if(bl&&bsc>.05&&danger<.6&&Math.random()<.85){s.mode="loot";s.tang=Math.atan2(bl.y-h.y,bl.x-h.x)+rnd(-.05,.05);s.boostNow=Math.hypot(bl.x-h.x,bl.y-h.y)<650;s.think=rnd(2,4);return}}
     if(danger>.4+s.aggr*.45){s.mode="flee";s.tang=Math.atan2(ay+wy*.6,ax+wx*.6);s.boostNow=danger>1.6&&s.col_>.2;return}
     /* alvo: caçar jogador (depois dos 5 MT) ou outros robôs */
@@ -6062,7 +6063,7 @@ const SnakeM={
     const p=this.p.seg[0],cand=this.snakes.filter(s=>!s.isP&&s.alive&&Math.hypot(s.seg[0].x-p.x,s.seg[0].y-p.y)>2200&&s.tgt!==this.p);
     if(!cand.length)return;
     const s=pick(cand),i=this.snakes.indexOf(s);if(i<0)return;
-    this.snakes.splice(i,1);this.names.unshift(s.name.replace("🤖 ",""));
+    this.snakes.splice(i,1);this.names.unshift(s.name);
     setTimeout(()=>{if(this.running&&!this.over)this.snakes.push(this.spawn(false))},rnd(1500,4500));
   },
   banner(t,sub){
@@ -6076,11 +6077,11 @@ const SnakeM={
   renderFeed(){const e=$("sm-feed");if(e)e.innerHTML=this.feed.map(x=>'<div style="color:'+x.c+'">'+esc(x.t)+"</div>").join("")},
   /* ---------- modo imortal (só neste aparelho, sem dinheiro) ---------- */
   calm(){return !this.real&&this.imortais()},
-  room(s,x,y){
+  room(s,x,y,soBots){
     const m=s.r+8;if(x<m||x>this.W-m||y<m||y>this.H-m)return -1e9;
     let best=1e9;
     for(const o of this.snakes){
-      if(o===s||!o.alive)continue;
+      if(o===s||!o.alive||(soBots&&o.isP))continue;
       const h=o.seg[0],reach=o.seg.length*o.r*.7+s.r+o.r+40;
       if(Math.abs(h.x-x)>reach||Math.abs(h.y-y)>reach)continue;
       for(const q of o.seg){
@@ -6126,7 +6127,15 @@ const SnakeM={
         if(c>=0||(now<0&&c>now)){if(k)s.ang=s.tang=a;h.x=x;h.y=y;ok=true;break}
       }
       if(!ok)return;
-    }else{h.x+=Math.cos(s.ang)*sp;h.y+=Math.sin(s.ang)*sp}
+    }else if(s.isP){h.x+=Math.cos(s.ang)*sp;h.y+=Math.sin(s.ang)*sp}
+    else{
+      /* cada bot nada sozinho: desvia-se dos outros bots antes de lhes tocar */
+      const livre=a=>this.room(s,h.x+Math.cos(a)*sp,h.y+Math.sin(a)*sp,true)>=0&&this.room(s,h.x+Math.cos(a)*45,h.y+Math.sin(a)*45,true)>=0;
+      let a=s.ang,ok=livre(a);
+      for(let k=1;k<=12&&!ok;k++)for(const g of [s.side,-s.side]){const b=s.ang+g*k*.26;if(livre(b)){a=b;ok=true;break}}
+      if(!ok){s.tang=s.ang+s.side*.6;const now=this.room(s,h.x,h.y,true),nx=h.x+Math.cos(s.ang)*sp,ny=h.y+Math.sin(s.ang)*sp;if(now<0&&this.room(s,nx,ny,true)>now){h.x=nx;h.y=ny}else{s.ang=s.tang;return}}
+      else{if(a!==s.ang)s.ang=s.tang=a;h.x+=Math.cos(a)*sp;h.y+=Math.sin(a)*sp}
+    }
     const gap=s.r*.7;
     for(let i=1;i<s.seg.length;i++){
       const a=s.seg[i-1],b=s.seg[i],dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
@@ -6209,7 +6218,7 @@ const SnakeM={
       this.feedAdd("Você derrubou "+s.name+" — apanhe o dinheiro!","#7cf2a8");
     }else if(by){this.feedAdd(by.name+" eliminou "+s.name,"#ffb4b4");if(by.aggr!=null)by.rage=0}
     else this.feedAdd(s.name+" bateu na parede","#9fb3d1");
-    this.names.unshift(s.name.replace("🤖 ",""));
+    this.names.unshift(s.name);
     const i=this.snakes.indexOf(s);if(i>=0)this.snakes.splice(i,1);
     setTimeout(()=>{if(this.running&&!this.over)this.snakes.push(this.spawn(false))},rnd(1800,5000));
   },
@@ -6253,7 +6262,7 @@ const SnakeM={
       const bst=s.boostNow&&(s.col_>.15||s.mode==='hunt'||s.mode==='loot'||s.cutT>0);
       this.moveSnake(s,f,bst);
       if(bst){s.col_=Math.max(0,s.col_-.08*sec);s._bd=(s._bd||0)+dt;if(s._bd>800){s._bd=0;const q=s.seg[s.seg.length-1];this.spawnOrb(q.x,q.y,.03)}this.growTo(s)}
-      this.eat(s);if(!this.real)this.eatLoot(s);
+      this.eat(s);this.eatLoot(s);
     }
     this.collide();
     while(this.orbN<this.orbMax)this.spawnOrb();

@@ -5993,7 +5993,8 @@ const SnakeM={
     return{r:clamp(9+q*.55,9,22),len:Math.round(clamp(14+q*2.2,12,60))};
   },
   growTo(s){
-    const V=s.stake+Math.max(0,s.col_)+(s.isP?Math.max(0,this.kv||0):0),z=s.isP&&!this.entrada?{r:7,len:8+Math.floor(V*3)}:this.sizeOf(V);
+    const V=s.stake+Math.max(0,s.col_)+(s.isP?Math.max(0,this.kv||0):0),full=this.sizeOf(V),f=s.isP?Math.max(0,Math.min(1,V/10)):1,z={r:7+(full.r-7)*f,len:Math.round(8+(full.len-8)*f)};
+    if(s.isP&&s.seg.length>z.len)s.seg.length=z.len;
     s.r=z.r;
     const sp=s.r*.7;
     while(s.seg.length<z.len){const t=s.seg[s.seg.length-1];s.seg.push({x:t.x,y:t.y})}
@@ -6300,7 +6301,7 @@ const SnakeM={
     p.ang=this.turn(p.ang,p.tang,.12*f);
     const canB=this.entrada>0&&this.boost&&p.stake+p.col_>.05;
     this.moveSnake(p,f,canB);
-    if(canB){let c=this.entrada*.02*dt/1000;const e=Math.min(c,p.stake);p.stake-=e;p.col_=Math.max(0,p.col_-(c-e))}
+    if(canB){let c=this.entrada*.02*dt/1000;const e=Math.min(c,p.stake);p.stake-=e;p.col_=Math.max(0,p.col_-(c-e));this.growTo(p)}
     if(p.alive&&p.laserT>0)this.laser(p);
     this.updRunners(f);this.updLoot(f,sec);
     this.eat(p);this.eatLoot(p);

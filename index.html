@@ -5656,7 +5656,7 @@ const LG_GAMES=[["cobras","Cobras"],["bilhar","Bilhar"],["enigma","Enigma"],["fr
 function starsHTML(g,r){const a=r&&r.avg||0,mine=r&&r.mine||0;let h="";for(let i=1;i<=5;i++)h+='<button type="button" class="lg2-st '+(i<=Math.round(a)?"on":"")+(mine&&i<=mine?" mine":"")+'" onclick="event.stopPropagation();Arena.rate(\''+g+'\','+i+')" aria-label="'+i+' estrelas">★</button>';return h}
 const LG_ICON={cobras:'<path d="M5 19h9a3 3 0 000-6H9a3 3 0 010-6h8"/><circle cx="19" cy="7" r="1.5"/>',bilhar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="4"/>',enigma:'<path d="M9 9a3 3 0 115 2c-1.500 1-2 1.500-2 3M12 18h.01"/>',fruits:'<circle cx="8" cy="16" r="4"/><circle cx="17" cy="15" r="3"/><path d="M8 12c1-5 5-8 10-8-1 4-1 6-1 8"/>',chess:'<path d="M7 20h10M9 20l1-8h4l1 8M8 12h8"/><circle cx="12" cy="7" r="3"/>'};
 const LG_SUB={cobras:'Cresça e domine a arena',bilhar:'Desafie um amigo',enigma:'Pense contra o relógio',fruits:'Junte três iguais',chess:'Mostre a sua estratégia'};
-function tilesHTML(A){const R=A._ratings||{};return '<div class="lg2-tiles">'+LG_GAMES.map(g=>{const r=R[g[0]];return '<div class="lg2-tile t-'+g[0]+'" tabindex="0" role="link" onclick="Arena.nav(\''+g[0]+'\')"><div class="lg2-logo"><svg viewBox="0 0 24 24">'+LG_ICON[g[0]]+'</svg></div><b>'+g[1]+'</b><span class="lg2-sub2">'+LG_SUB[g[0]]+'</span><div class="lg2-stars">'+starsHTML(g[0],r)+'</div><small>'+(r&&r.n?fmt(r.avg,1)+" · "+r.n+(r.n>1?" votos":" voto"):"Sem votos")+'</small></div>'}).join("")+"</div>"}
+function tilesHTML(A){const R=A._ratings||{};return '<div class="lg2-tiles">'+LG_GAMES.map(g=>{const r=R[g[0]];return '<div class="lg2-tile t-'+g[0]+'" tabindex="0" role="link" onclick="Arena.nav(\''+g[0]+'\')"><div class="lg2-art">'+A.art(g[0])+'</div><b>'+g[1]+'</b><span class="lg2-sub2">'+LG_SUB[g[0]]+'</span><div class="lg2-stars">'+starsHTML(g[0],r)+'</div><small>'+(r&&r.n?fmt(r.avg,1)+" · "+r.n+(r.n>1?" votos":" voto"):"Sem votos")+'</small></div>'}).join("")+"</div>"}
 function decorateLobby(A){
   const gr=document.querySelector(".lgp-grid");if(gr)gr.outerHTML=tilesHTML(A);{const t=document.querySelector(".lg2-tiles"),sec=t&&t.closest("section");}
   if(!A._rt||Date.now()-A._rt>15000){A._rt=Date.now();rpc("arena_game_ratings").then(r=>{A._ratings=r||{};const t=document.querySelector(".lg2-tiles");if(t)t.outerHTML=tilesHTML(A)}).catch(()=>{})}
@@ -12248,18 +12248,39 @@ var prev=e.previousElementSibling,par=e.parentElement;return /saldo|balance|wall
 function paint(e,box){var t=show(num(e.textContent)),o=box.querySelector("output"),n=box.querySelector("small"),sel=box.querySelector("select");
 var note=t?"Valor aproximado. O dinheiro continua guardado em MT.":"";if(o.textContent!==t)o.textContent=t;o.hidden=!t;if(n.textContent!==note)n.textContent=note;n.hidden=!t;if(sel.value!==cur)sel.value=cur}
 function scan(){timer=0;if(!data)return;
-document.querySelectorAll(".lg-cv").forEach(function(b){var e=b.previousElementSibling;if(!e||!VAL.test(e.textContent))b.remove()});
+document.querySelectorAll(".lg-cv").forEach(function(b){var e=b.previousElementSibling;if(!b.classList.contains("lg-pick")&&(!e||!VAL.test(e.textContent)))b.remove()});
 document.querySelectorAll("b,strong,span,div,p,h1,h2,h3").forEach(function(e){var box=e.nextElementSibling;
 if(box&&box.classList.contains("lg-cv"))return paint(e,box);
 if(e.textContent.length>30||!isBalance(e))return;
 box=document.createElement("div");box.className="lg-cv";box.innerHTML='<output></output><select aria-label="Mudar de moeda"></select><small></small>';
 var sel=box.querySelector("select");options(sel);box.onclick=function(ev){ev.stopPropagation()};
-sel.onchange=function(){cur=sel.value;try{localStorage.setItem(K,cur)}catch(x){}scan()};e.after(box);paint(e,box)})}
+sel.onchange=function(){cur=sel.value;try{localStorage.setItem(K,cur)}catch(x){}scan()};e.after(box);paint(e,box)});picker();all()}
+var AM=/(\d(?:[\d.,\u00a0\u202f ]*\d)?)[\u00a0\u202f ]?(?:MT|MZN)\b/g;
+function all(){document.querySelectorAll("[data-cv]").forEach(function(e){e.removeAttribute("data-cv")});if(cur==="MZN")return;
+var w=document.createTreeWalker(document.body,4),n,got=new Map();
+while((n=w.nextNode())){var e=n.parentElement;if(!e||n.nodeValue.indexOf("M")<0||e.closest("script,style,textarea,option,select,.lg-cv,[class^='ld-'],.sm-game,.bl-game"))continue;
+if(e.nextElementSibling&&e.nextElementSibling.classList.contains("lg-cv"))continue;
+var m;AM.lastIndex=0;while((m=AM.exec(n.nodeValue))){var t=show(num(m[1]));if(t){var a=got.get(e)||[];a.push(t);got.set(e,a)}}}
+got.forEach(function(a,e){e.setAttribute("data-cv",a.join(" · "))})}
+function picker(){document.querySelectorAll("p,small,span,div").forEach(function(e){if(e.children.length||!/^\s*Carteira única LITENET\s*$/.test(e.textContent))return;var box=e.nextElementSibling;
+if(!box||!box.classList.contains("lg-pick")){box=document.createElement("div");box.className="lg-cv lg-pick";box.innerHTML='<select aria-label="Mudar de moeda"></select>';var sel=box.firstChild;options(sel);box.onclick=function(ev){ev.stopPropagation()};sel.onchange=function(){cur=sel.value;try{localStorage.setItem(K,cur)}catch(x){}scan()};e.after(box)}
+else if(box.firstChild.value!==cur)box.firstChild.value=cur})}
 function later(){if(!timer)timer=setTimeout(scan,250)}
 try{cur=localStorage.getItem(K)||"MZN";data=JSON.parse(localStorage.getItem(CK))}catch(e){}
 new MutationObserver(later).observe(document.body,{childList:true,subtree:true,characterData:true});
 function load(){fetch("https://api.coinbase.com/v2/exchange-rates?currency=MZN").then(function(r){return r.json()}).then(function(j){data={rates:j.data.rates};try{localStorage.setItem(CK,JSON.stringify(data))}catch(e){}later()}).catch(function(){})}
 load();setInterval(load,3e5);later();
 })();</script>
+<style id="lg-fix2">[data-cv]::after{content:" (" attr(data-cv) ")";font-size:.82em;opacity:.8;font-weight:500}
+#arena-portal #arena-drawer .ad-item.active{background:var(--g-tx)!important;border-color:var(--g-tx)!important}#arena-portal #arena-drawer .ad-item.active,#arena-portal #arena-drawer .ad-item.active *{color:var(--g-bg)!important;stroke:currentColor}</style>
+<style id="lg-art">
+#arena-portal .lg2-tiles{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}
+#arena-portal .lg2-tile{padding:0 0 12px;gap:6px;overflow:hidden;border-radius:20px;box-shadow:0 10px 24px rgba(0,0,0,.28)!important}
+#arena-portal .lg2-art{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden;background:#0a1020}
+#arena-portal .lg2-art svg,#arena-portal .lg2-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .25s}
+#arena-portal .lg2-tile:hover .lg2-art svg{transform:scale(1.07)}
+#arena-portal .lg2-tile b{font-size:16px;margin-top:4px}#arena-portal .lg2-tile .lg2-sub2,#arena-portal .lg2-tile small{padding:0 8px}
+</style>
+<style id="lg-capas">#arena-portal .lg2-tiles{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))!important;gap:10px!important}#arena-portal .lg2-tile{padding:0 0 8px!important;gap:3px!important;border-radius:14px!important;overflow:hidden}#arena-portal .lg2-art{aspect-ratio:4/3!important;width:100%!important}#arena-portal .lg2-tile b{font-size:12px!important}#arena-portal .lg2-sub2{display:none!important}#arena-portal .lg2-tile small{font-size:10px}#arena-portal .lg2-st{font-size:12px!important;padding:0 1px!important;min-width:0}</style>
 </body>
 </html>

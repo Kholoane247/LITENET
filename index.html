@@ -5817,9 +5817,10 @@ const SnakeM={
   picker(){
     const c=cfg(),s=this.sel;
     const opts=this.OPTS.filter(o=>o.v>=c.stake_min);
-    if(!s.custom&&!opts.some(o=>o.v===s.stake)&&opts.length)s.stake=opts[0].v;
+    if(!s.custom&&s.stake!==0&&!opts.some(o=>o.v===s.stake)&&opts.length)s.stake=opts[0].v;
     const cards=opts.map((o,i)=>'<button type="button" class="sm-opt '+(!s.custom&&s.stake===o.v?"on":"")+'" onclick="SnakeM.setStake('+o.v+')"><span class="sm-snk" style="--n:'+(2+i*2)+'"></span><b>'+fmt(o.v,0)+' MT</b><small>'+o.n+"</small></button>").join("");
-    return '<div class="sm-opts">'+cards+'<label class="sm-opt sm-own '+(s.custom?"on":"")+'"><small>Outro valor</small><input id="sm-own" type="number" inputmode="decimal" min="'+c.stake_min+'" placeholder="mín. '+c.stake_min+' MT" value="'+(s.custom?s.stake:"")+'" onchange="SnakeM.setOwn(this.value)"></label></div>'+
+    const zero='<button type="button" class="sm-opt '+(!s.custom&&s.stake===0?"on":"")+'" onclick="SnakeM.setStake(0)"><span class="sm-snk" style="--n:1"></span><b>0 MT</b><small>Sem saldo</small></button>';
+    return '<div class="sm-opts">'+zero+cards+'<label class="sm-opt sm-own '+(s.custom?"on":"")+'"><small>Outro valor</small><input id="sm-own" type="number" inputmode="decimal" min="'+c.stake_min+'" placeholder="mín. '+c.stake_min+' MT" value="'+(s.custom?s.stake:"")+'" onchange="SnakeM.setOwn(this.value)"></label></div>'+
       '<div class="sm-kpi"><span>Entra com <b>'+MT(s.stake)+"</b></span><span>Saldo LitePay <b>"+liveBox()+"</b></span></div>";
   },
   lobbyHTML(){
@@ -5830,7 +5831,7 @@ const SnakeM={
       '<div class="sm-lbl">Escolha a sua entrada</div><div id="sm-pick">'+this.picker()+"</div>"+
       '<div style="font-size:12px;opacity:.7;text-align:center;margin:8px 0">As outras cobras são do sistema, não são pessoas.</div>'+
       '<div class="sm-cta"><button id="sm-go-real" class="arena-btn" onclick="SnakeM.enter(true)">'+(this.imortais()?"Entrar em teste (sem dinheiro)":"Entrar com "+MT(this.sel.stake))+'</button></div>'+
-      '<div class="sm-live"><div class="sm-lbl">Top 10 a jogar agora</div><ol id="sm-live-l"></ol></div><div class="sm-foot">As cobras do sistema são difíceis de eliminar e, se o eliminarem, perde a entrada. Ganho com esferas e cobras do sistema: até 1 MT por segundo e 3× a entrada por partida, máximo 500 MT por dia (sujeito ao limite diário da plataforma). Levantamento para M-Pesa ou e-Mola: mínimo 250 MT.</div></div>';
+      '<div class="sm-live"><div class="sm-lbl">Top 10 a jogar agora</div><ol id="sm-live-l"></ol></div><div class="sm-foot">As cobras do sistema são difíceis de eliminar e, se o eliminarem, perde a entrada. Ganho com esferas e cobras do sistema: até 1 MT por segundo e 3× a entrada por partida, máximo 500 MT por dia (sujeito ao limite diário da plataforma). Entrada 0 MT: não perde nada; ganha até 5 MT por partida (mínimo 60 s de jogo) e 20 MT por dia, enquanto houver limite diário. Levantamento para M-Pesa ou e-Mola: mínimo 250 MT.</div></div>';
   },
   shell(){
     this.stopLoop();this.unbind();
@@ -5840,6 +5841,7 @@ const SnakeM={
   imortais(){try{return localStorage.getItem("ln_bots_imortais")==="1"}catch(e){return false}},
   async enter(real){
     if(this.busy)return;
+    this.free=false;
     if(this.imortais())real=false;
     if(this.closing){try{await this.closing}catch(e){}}
     const stake=this.sel.stake;
@@ -5866,7 +5868,7 @@ const SnakeM={
       '<div id="sm-hint" class="sm-hint">'+(this.mobile?"Arraste o joystick para guiar · segure VEL para acelerar":"Rato para guiar · clique ou Espaço para acelerar · teclas 1 a 4 usam os itens")+'</div>'+
       '<div id="sm-pop"></div><div id="sm-dlg" class="sm-ov" hidden></div><div id="sm-ov" class="sm-ov" hidden></div></div>';
     this.cv=$("sm-cv");this.ctx=this.cv.getContext("2d",{alpha:false});
-    this.stake=this.sel.stake;this.tier=this.tierOf(this.stake);
+    this.entrada=this.sel.stake;this.stake=this.sel.stake||10;this.tier=this.tierOf(this.stake);
     this.GW=Math.ceil(this.W/this.CELL)+1;this.og=Array.from({length:this.GW*this.GW},()=>[]);this.orbN=0;this.run=[];this.loot=[];
     this.snakes=[];this.fx=[];this.names=this.mkNames();this.feed=[];this.hunted=false;this.heat=0;this.hunters=0;this.maxHunt=0;this.churnT=rnd(6,12);
     this.t0=performance.now();this.time=0;this.kills=0;this.kv=0;this.over=false;this.lbT=0;this.boost=false;this.paused=false;
@@ -5875,6 +5877,7 @@ const SnakeM={
     for(let i=0;i<this.orbMax;i++)this.spawnOrb();
     this.RUN.forEach((t,k)=>{for(let i=0;i<t.n;i++)this.spawnRunner(k)});
     this.p=this.spawn(true);this.snakes.push(this.p);
+    if(this.free){const m=$("sm-mt");if(m&&m.previousElementSibling)m.previousElementSibling.textContent="Modo grátis · sem valor real"}
     for(let i=0;i<this.BOTS;i++){let b=this.spawn(false);for(let t=0;t<40&&b.seg.some(q=>this.room(b,q.x,q.y)<0);t++)b=this.spawn(false);this.snakes.push(b)}
     this.cam={x:this.p.seg[0].x,y:this.p.seg[0].y,z:.7};
     this.bind();this.resize();this.running=true;this.last=performance.now();
@@ -6099,6 +6102,7 @@ const SnakeM={
     if(!this.hunted){this.hunted=true;this.huntT=this.time;this.banner("Jogo agressivo","Todos querem derrubá-lo. Quem cai larga o dinheiro na arena — apanhe-o antes dos outros!")}
     this.heat=clamp(.6+acc/25,.6,1);
     this.maxHunt=clamp(9+Math.floor(acc/2),9,20);
+    if(this.free){this.heat=1;this.maxHunt=24}
     let n=0;for(const s of this.snakes)if(s.bot!==false&&!s.isP&&s.alive&&s.tgt===p)n++;
     this.hunters=n;
     this.churnT-=sec;
@@ -6121,7 +6125,7 @@ const SnakeM={
   },
   renderFeed(){const e=$("sm-feed");if(e)e.innerHTML=this.feed.map(x=>'<div style="color:'+x.c+'">'+esc(x.t)+"</div>").join("")},
   /* ---------- modo imortal (só neste aparelho, sem dinheiro) ---------- */
-  calm(){return !this.real&&this.imortais()},
+  calm(){return !this.real&&!this.free&&this.imortais()},
   room(s,x,y,soBots){
     const m=s.r+8;if(x<m||x>this.W-m||y<m||y>this.H-m)return -1e9;
     let best=1e9;
@@ -6164,7 +6168,7 @@ const SnakeM={
     return true;
   },
   moveSnake(s,f,boost){
-    const sp=(this.real&&s.isP?(boost?6.4:3.6):(boost?5.4:3.0))*f,h=s.seg[0];
+    const sp=(this.real&&s.isP?(boost?6.4:3.6):(boost?5.4:3.0))*f*(this.free&&!s.isP?1.18:1),h=s.seg[0];
     if(this.calm()&&!s.isP){
       const now=Math.min(0,this.room(s,h.x,h.y));let ok=false;
       for(let k=0;k<=15&&!ok;k++)for(const g of [1,-1]){
@@ -6381,7 +6385,7 @@ const SnakeM={
     const p=this.p;if(!p)return;
     const acc=p.col_+this.kv;
     const m=$("sm-mt"),t=$("sm-tot");
-    if(m)m.textContent=MT(acc);if(t)t.textContent="Total "+MT(this.stake+acc);
+    if(m)m.textContent=MT(acc);if(t)t.textContent="Total "+MT(this.entrada+(this.entrada?acc:Math.min(acc,5)));
     if(now-this.lbT>400){
       this.lbT=now;this.refreshItems();this.liveTick(now,acc);
       let ch=false;for(const x of this.feed)x.ttl-=.4;const n0=this.feed.length;this.feed=this.feed.filter(x=>x.ttl>0);if(this.feed.length!==n0)ch=true;if(ch)this.renderFeed();
@@ -6490,7 +6494,7 @@ const SnakeM={
   /* ---------- sair (desistir e levar o que conseguiu) ---------- */
   askExit(){
     if(!this.running||this.over)return;
-    const acc=this.p.col_+this.kv,total=this.stake+acc,d=$("sm-dlg");if(!d)return;
+    const acc=this.p.col_+this.kv,total=this.entrada+(this.entrada?acc:Math.min(acc,5)),d=$("sm-dlg");if(!d)return;
     this.paused=true;
     d.innerHTML='<div class="sm-ovc sm-dlgc"><h3>Sair da arena?</h3><p>'+(this.real?"Leva <b>"+MT(total)+"</b> (entrada + o que recolheu) para a sua carteira LitePay.":"É um treino: não há dinheiro envolvido.")+'</p><div class="sm-cta"><button class="arena-btn arena-btn-ghost" onclick="SnakeM.closeDlg()">Continuar a jogar</button><button class="arena-btn" onclick="SnakeM.cashOut()">'+(this.real?"Sair com "+MT(total):"Sair do treino")+"</button></div></div>";
     d.hidden=false;
@@ -6504,9 +6508,9 @@ const SnakeM={
   },
   async finish(motivo,why){
     this.stopLoop();this.over=true;
-    const acc=this.p.col_+this.kv,secs=Math.floor(this.time),win=motivo==="saida",real=this.real,total=this.stake+acc;
+    const acc=this.p.col_+this.kv,secs=Math.floor(this.time),win=motivo==="saida",real=this.real,total=this.entrada+(this.entrada?acc:Math.min(acc,5));
     const head=(payout,err,pend)=>{
-      if(win)return '<div class="sm-res win"><small>'+(real?"Saiu com sucesso":"Treino concluído")+"</small><b>"+(real?(pend?"A creditar…":"+"+MT(payout)):MT(total))+"</b><span>"+(real?(pend?"A confirmar com a carteira LitePay.":(payout>0?"Já está na sua carteira LitePay.":(err?esc(err):"Sem valor a creditar."))):"Sem dinheiro real. Entre com valor para levar Meticais.")+"</span></div>";
+      if(win)return '<div class="sm-res win"><small>'+(real?"Saiu com sucesso":this.free?"Modo grátis":"Treino concluído")+"</small><b>"+(real?(pend?"A creditar…":"+"+MT(payout)):this.free?fmt(acc,2)+" pontos":MT(total))+"</b><span>"+(real?(pend?"A confirmar com a carteira LitePay.":(payout>0?"Já está na sua carteira LitePay.":(err?esc(err):"Sem valor a creditar."))):"Sem dinheiro real. Entre com valor para levar Meticais.")+"</span></div>";
       return '<div class="sm-res lose"><small>Eliminado</small><b>'+(real?"-"+MT(total):"Fim do treino")+"</b><span>"+(why==="parede"?"Tocou na parede vermelha.":"Foi eliminado por outra cobra.")+(real?" O seu dinheiro ficou espalhado na arena.":"")+"</span></div>";
     };
     const ov=$("sm-ov");

@@ -6404,6 +6404,7 @@ const SnakeM={
   },
   drawTop(rows){
     const all=rows.filter(x=>!x.eu).map(x=>({nickname:x.nickname,stake:Number(x.stake),valor:Number(x.valor),eu:false}))
+      .concat((this.snakes||[]).filter(x=>x.alive&&!x.isP).map(x=>({nickname:"\u{1F916} "+x.name,stake:Math.round(Number(x.stake)||0),valor:Number(x.col_)||0,eu:false})))
       .concat(this.real&&this.p&&this.p.alive?[{nickname:this.p.name,stake:Number(this.entrada)||0,valor:this.p.col_+this.kv,eu:true}]:[])
       .sort((a,b)=>b.stake-a.stake||b.valor-a.valor).map((x,i)=>(x.pos=i+1,x));
     this.drawLive("sm-lb",all.slice(0,10));

@@ -12333,5 +12333,39 @@ if(document.readyState==="complete")hook();else addEventListener("load",hook);se
 #app :is(h1,h2,h3),#partner-portal :is(h1,h2,h3){letter-spacing:-.015em;font-weight:700}</style>
 <style id="lg-topbar-fix">#arena-portal .lg-top-cur{margin-right:68px;white-space:nowrap}
 @media(max-width:560px){#arena-portal #arena-topbar .arena-brand{font-size:12px!important;letter-spacing:.08em;overflow:hidden}}</style>
+<style id="ln-mask-anim">
+#ln-loader .lg,#arena-portal .lgp-heart{animation:lnBeat 1.15s ease-in-out infinite}
+#ln-loader .lg img,#lgp-mask{animation:lnGlow 1.8s ease-in-out infinite}
+@keyframes lnBeat{0%,40%,100%{transform:scale(1)}14%{transform:scale(1.14)}28%{transform:scale(1.03)}}
+@keyframes lnGlow{0%,100%{filter:drop-shadow(0 0 6px rgba(76,201,255,.35));opacity:.85}50%{filter:drop-shadow(0 0 22px rgba(76,201,255,.95));opacity:1}}
+@media(prefers-reduced-motion:reduce){#ln-loader .lg,#arena-portal .lgp-heart,#ln-loader .lg img,#lgp-mask{animation:none}}
+</style>
+<script id="ln-mask-process">
+window.addEventListener("load",function(){
+  function wrap(o,n,label){
+    var f=o&&o[n];if(typeof f!=="function")return;
+    o[n]=function(){
+      var L=window.LNLoader,self=this,a=arguments;if(L)L.show(label);
+      return Promise.resolve().then(function(){return f.apply(self,a)}).finally(function(){if(L)L.hide()});
+    };
+  }
+  try{wrap(Paysuite,"invokeCheckout","A processar o pagamento…")}catch(e){}
+  try{wrap(InvestDash,"loadWorkspace","A carregar a LitePay…");wrap(InvestDash,"login","A entrar…");wrap(InvestDash,"signup","A criar a conta…")}catch(e){}
+  try{
+    var dep=InvestDash.simulateDeposit;
+    InvestDash.simulateDeposit=async function(v){
+      try{return await dep.call(this,v)}
+      catch(e){this.busy=false;this.render();App.toast("O pagamento falhou. Nada foi registado.","\u26D4")}
+    };
+    var render=InvestDash.render;
+    InvestDash.render=function(){
+      var el=document.activeElement,keep=el&&el.id&&el.closest("#inv2-overlay")&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)?{id:el.id,v:el.value}:null;
+      var r=render.apply(this,arguments);
+      if(keep){var n=document.getElementById(keep.id);if(n&&n.type!=="file"){n.value=keep.v;n.focus({preventScroll:true})}}
+      return r;
+    };
+  }catch(e){}
+});
+</script>
 </body>
 </html>

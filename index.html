@@ -12367,5 +12367,63 @@ window.addEventListener("load",function(){
   }catch(e){}
 });
 </script>
+<script id="ln-avatar-rig">
+window.addEventListener("load",function(){
+  var img=document.getElementById("kh-avatar-img"),wrap=document.getElementById("kh-avatar");
+  if(!img||!wrap||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  var cv=document.createElement("canvas"),g=cv.getContext("2d"),src=document.createElement("canvas");
+  var COLS=10,ROWS=14,W,H,P,last=0,loaded="";
+  function setup(){
+    if(!img.naturalWidth)return false;
+    W=300;H=Math.round(W*img.naturalHeight/img.naturalWidth);P=Math.round(W*.15);
+    src.width=W;src.height=H;src.getContext("2d").drawImage(img,0,0,W,H);
+    cv.width=W+2*P;cv.height=H+2*P;
+    var shown=img.offsetWidth||150;
+    cv.className="kh-avatar-img";cv.setAttribute("aria-hidden","true");
+    cv.style.cssText="width:"+shown*(W+2*P)/W+"px;height:auto;margin:-"+shown*P/W+"px";
+    if(!cv.parentNode)img.parentNode.insertBefore(cv,img);
+    img.style.display="none";loaded=img.src;return true;
+  }
+  function ss(a,b,x){var t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+  function turn(p,cx,cy,a,w){
+    if(w<=0)return;a*=w;var x=p[0]-cx*W,y=p[1]-cy*H,c=Math.cos(a),s=Math.sin(a);
+    p[0]=cx*W+x*c-y*s;p[1]=cy*H+x*s+y*c;
+  }
+  function point(u,v,t,k){
+    var p=[u*W,v*H],arm=ss(.33,.45,v)*(1-ss(.68,.8,v)),leg=ss(.66,.8,v);
+    turn(p,.33,.4,Math.sin(t*3.1)*.32*k,arm*ss(.36,.2,u));
+    turn(p,.67,.4,-Math.sin(t*3.1+1.2)*.32*k,arm*ss(.64,.8,u));
+    turn(p,.43,.68,Math.sin(t*2.6)*.2*k,leg*(1-ss(.44,.56,u)));
+    turn(p,.57,.68,-Math.sin(t*2.6+2)*.2*k,leg*ss(.44,.56,u));
+    turn(p,.5,.36,Math.sin(t*1.7)*.13*k,1-ss(.26,.4,v));
+    turn(p,.5,.66,Math.sin(t*1.3)*.05*k,1-ss(.5,.7,v));
+    p[0]+=P;p[1]+=P+Math.sin(t*2.2)*4*k;return p;
+  }
+  function tri(s,d){
+    var x0=s[0][0],y0=s[0][1],x1=s[1][0]-x0,y1=s[1][1]-y0,x2=s[2][0]-x0,y2=s[2][1]-y0,det=x1*y2-x2*y1;
+    var u1=d[1][0]-d[0][0],v1=d[1][1]-d[0][1],u2=d[2][0]-d[0][0],v2=d[2][1]-d[0][1];
+    var a=(u1*y2-u2*y1)/det,b=(v1*y2-v2*y1)/det,c=(u2*x1-u1*x2)/det,e=(v2*x1-v1*x2)/det;
+    var mx=(d[0][0]+d[1][0]+d[2][0])/3,my=(d[0][1]+d[1][1]+d[2][1])/3;
+    g.save();g.beginPath();
+    d.forEach(function(q,i){var dx=q[0]-mx,dy=q[1]-my,l=Math.hypot(dx,dy)||1;g[i?"lineTo":"moveTo"](q[0]+dx/l*.7,q[1]+dy/l*.7)});
+    g.clip();g.transform(a,b,c,e,d[0][0]-a*x0-c*y0,d[0][1]-b*x0-e*y0);g.drawImage(src,0,0);g.restore();
+  }
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(now-last<33||document.hidden||wrap.classList.contains("kh-hidden")||!wrap.getClientRects().length)return;
+    last=now;
+    if(loaded!==img.src&&!setup())return;
+    var t=now/1000,k=wrap.classList.contains("kh-flying")?1.5:1,pts=[],r,c;
+    for(r=0;r<=ROWS;r++){pts[r]=[];for(c=0;c<=COLS;c++)pts[r][c]=point(c/COLS,r/ROWS,t,k)}
+    g.clearRect(0,0,cv.width,cv.height);
+    for(r=0;r<ROWS;r++)for(c=0;c<COLS;c++){
+      var a=[c*W/COLS,r*H/ROWS],b=[(c+1)*W/COLS,r*H/ROWS],d=[(c+1)*W/COLS,(r+1)*H/ROWS],e=[c*W/COLS,(r+1)*H/ROWS];
+      tri([a,b,e],[pts[r][c],pts[r][c+1],pts[r+1][c]]);
+      tri([b,d,e],[pts[r][c+1],pts[r+1][c+1],pts[r+1][c]]);
+    }
+  }
+  requestAnimationFrame(frame);
+});
+</script>
 </body>
 </html>

@@ -12476,7 +12476,7 @@ window.addEventListener("load",function(){
     wrap.classList.remove("kh-flying","kh-gesture","kh-reading","kh-teleport-out","kh-teleport-in");
     wrap.style.transition="opacity .45s ease";
 
-    var X=innerWidth*.6,Y=innerHeight*.45,vx=0,vy=0,tx=X,ty=Y,rest=1.5,walk=0,wave=0,waveEnd=0,waveNext=3,spin=0,spinStart=-9,spinNext=14,
+    var X=innerWidth*.6,Y=innerHeight*.45,vx=0,vy=0,tx=X,ty=Y,rest=1.5,walk=0,
         lookT=0,look=0,seen=-9,yaw=0,clock=0,prev=0;
     function target(){
       var m=8,maxX=Math.max(m,innerWidth-W-m),minY=80,maxY=Math.max(minY,innerHeight-H-40);
@@ -12489,7 +12489,7 @@ window.addEventListener("load",function(){
     function point(e){var p=e.touches?e.touches[0]:e;if(!p)return;lookT=Math.max(-1,Math.min(1,(p.clientX-X-W/2)/220));seen=clock}
     addEventListener("pointermove",point,{passive:true});
     addEventListener("touchstart",point,{passive:true,capture:true});
-    addEventListener("pointerdown",function(e){point(e);if(e.clientX>X&&e.clientX<X+W&&e.clientY>Y&&e.clientY<Y+H)spinStart=clock},{passive:true});
+    addEventListener("pointerdown",function(e){point(e);},{passive:true});
 
     function frame(now){
       requestAnimationFrame(frame);
@@ -12505,26 +12505,22 @@ window.addEventListener("load",function(){
       wrap.style.left=X+"px";wrap.style.top=Y+"px";
 
       var m=Math.min(1,Math.hypot(vx,vy)/55);walk+=dt*(2+m*5);
-      if(t>waveNext&&m<.35){waveEnd=t+2.4;waveNext=t+8+Math.random()*6}
-      wave+=((t<waveEnd?1:0)-wave)*Math.min(1,dt*5);
-      if(t>spinNext){spinStart=t;spinNext=t+18+Math.random()*14}
-      var sq=(t-spinStart)/1.6;spin=sq>=0&&sq<1&&!calm?Math.sin(sq*Math.PI*2)*.55:0;
       if(t-seen>3)lookT=Math.sin(t*.55)*.7;
       look+=(lookT-look)*Math.min(1,dt*4);
-      yaw+=((Math.max(-1,Math.min(1,vx/60))*.42+look*.2+Math.sin(t*.8)*.12)*k-yaw)*Math.min(1,dt*3);
+      yaw+=((Math.max(-1,Math.min(1,vx/60))*.1+look*.06+Math.sin(t*.8)*.03)*k-yaw)*Math.min(1,dt*3);
 
-      var s1=Math.sin(walk),s2=Math.sin(walk+Math.PI),amp=(.07+m*.2)*k;
+      var s1=Math.sin(walk),amp=(.035+m*.045)*k;
+      /* braços inteiros, sem dobrar o cotovelo; joelhos só um pouco */
       var A=[
-        /* [ombro/anca, cotovelo/joelho] de cada membro */
-        [(Math.sin(walk+Math.PI)*amp*.8+Math.sin(t*1.6)*.07*k), Math.sin(walk+2.2)*amp*.8],
-        [(s1*amp*.8+Math.sin(t*1.6+2)*.07*k)*(1-wave)-wave*.45*k, (Math.sin(walk-.9)*amp*.8)*(1-wave)+wave*(-1.85+Math.sin(t*9)*.35)*k],
-        [s1*amp, Math.max(0,Math.sin(walk-1.4))*amp*.95],
-        [s2*amp, Math.max(0,Math.sin(walk+Math.PI-1.4))*amp*.95]
+        [Math.sin(t*1.6)*.055*k-s1*amp*.6,0],
+        [-Math.sin(t*1.6+.6)*.055*k-s1*amp*.6,0],
+        [s1*amp,Math.max(0,Math.sin(walk-1.4))*amp*.8],
+        [-s1*amp,Math.max(0,Math.sin(walk+Math.PI-1.4))*amp*.8]
       ];
-      var headA=(Math.sin(t*1.25)*.06+look*.09)*k,breathe=Math.sin(t*2.1)*.018,lean=Math.max(-.2,Math.min(.2,vx/380))*k,
-          bob=(Math.sin(t*2)*14+Math.abs(Math.sin(walk))*m*9)*k,
-          a=yaw+spin,ca=Math.cos(a),sa=Math.sin(a),pitch=Math.sin(t*.9)*.07*k,cp=Math.cos(pitch),sp2=Math.sin(pitch),
-          near=1+Math.sin(t*.37)*.07*k;
+      var headA=(Math.sin(t*1.25)*.06+look*.09)*k,breathe=Math.sin(t*2.1)*.018,lean=Math.max(-.2,Math.min(.2,vx/600))*k,
+          bob=(Math.sin(t*1.7)*11+Math.abs(Math.sin(walk))*m*9)*k,
+          a=yaw,ca=Math.cos(a),sa=Math.sin(a),pitch=0,cp=Math.cos(pitch),sp2=Math.sin(pitch),
+          near=1;
 
       for(var i=0;i<V.length;i++){
         var q=V[i],w=q.w,p=[q.x,q.y],n;
@@ -12535,7 +12531,7 @@ window.addEventListener("load",function(){
         }
         if(w[8]){rot(p,NECK,headA*w[8]);p[0]+=look*14*w[8]*(q.z/110)}
         if(w[9]){ /* tranças a esvoaçar, mais soltas nas pontas */
-          p[1]+=Math.sin(t*3.1+q.x*.021+q.y*.012)*13*w[9]*(k+m*.6);
+          p[1]+=Math.sin(t*3.1+q.x*.021+q.y*.012)*8*w[9]*(k+m*.6);
           p[0]+=(Math.sin(t*2.3+q.y*.03)*8*k-vx*.25)*w[9];
         }
         var chest=ss(150,30,Math.abs(q.x-500))*ss(150,30,Math.abs(q.y-520));

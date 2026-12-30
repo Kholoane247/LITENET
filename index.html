@@ -648,7 +648,14 @@ function look(e){var r=cv.getBoundingClientRect();if(!r.width)return;tx=Math.max
 addEventListener("pointermove",look,{passive:true});["touchstart","touchmove"].forEach(function(n){addEventListener(n,function(e){if(e.touches[0])look(e.touches[0])},{passive:true,capture:true})});addEventListener("pointerdown",function(e){look(e);joy=performance.now()+1600},{passive:true});
 function frame(t){
 requestAnimationFrame(frame);
-if(!pronto||!cv.getClientRects().length||document.hidden)return;
+if(!pronto||document.hidden)return;
+var copias=[];
+document.querySelectorAll("#ln-loader .lg img,.lg2-heart-core img,#lgp-mask").forEach(function(i){
+  var c=i.nextElementSibling;
+  if(!c||!c.classList.contains("lm-copy")){c=document.createElement("canvas");c.width=c.height=360;c.className="lm-copy";c.setAttribute("aria-hidden","true");var z=i.id==="lgp-mask"?"120px":i.closest("#ln-loader")?"100%":"128px";c.style.cssText="display:block;width:"+z+";height:"+z;i.parentNode.insertBefore(c,i.nextSibling);i.style.display="none"}
+  if(c.getClientRects().length)copias.push(c);
+});
+if(!copias.length&&!cv.getClientRects().length)return;
 if(t-seen>2500&&!calm){seen=t-1200;tx=Math.random()*1.6-.8;ty=Math.random()*.8-.3}
 x+=(tx-x)*.08;y+=(ty-y)*.08;
 if(t>next){blink=t;next=t+2200+Math.random()*3500}
@@ -658,6 +665,7 @@ smile+=((t<joy?1:0)-smile)*.08;
 gl.uniform1f(uB,shut);gl.uniform1f(uS,smile);gl.uniform2f(uL,x,y);gl.drawArrays(4,0,3);
 var bob=calm?0:Math.sin(t/650)*8,sway=calm?0:Math.sin(t/1300)*3+x*6,hop=calm||t>joy?0:Math.abs(Math.sin(t/140))*9;
 cv.style.transform="translateY("+(-12+bob-hop)+"px) perspective(700px) rotateY("+(calm?0:x*12)+"deg) rotate("+sway+"deg) scale("+(1+smile*.03)+")";
+copias.forEach(function(c){var k=c.getContext("2d");k.clearRect(0,0,c.width,c.height);k.drawImage(cv,0,0,c.width,c.height);c.style.transform="translateY("+(bob*.6-hop*.6)+"px) perspective(700px) rotateY("+(calm?0:x*14)+"deg) rotate("+sway*1.3+"deg)"});
 }
 requestAnimationFrame(frame);
 })();</script>
@@ -12375,12 +12383,12 @@ window.addEventListener("load",function(){
   var COLS=10,ROWS=14,W,H,P,last=0,loaded="";
   function setup(){
     if(!img.naturalWidth)return false;
-    W=300;H=Math.round(W*img.naturalHeight/img.naturalWidth);P=Math.round(W*.15);
+    W=300;H=Math.round(W*img.naturalHeight/img.naturalWidth);P=Math.round(W*.3);
     src.width=W;src.height=H;src.getContext("2d").drawImage(img,0,0,W,H);
     cv.width=W+2*P;cv.height=H+2*P;
     var shown=img.offsetWidth||150;
     cv.className="kh-avatar-img";cv.setAttribute("aria-hidden","true");
-    cv.style.cssText="width:"+shown*(W+2*P)/W+"px;height:auto;margin:-"+shown*P/W+"px";
+    cv.style.cssText="max-width:none;max-height:none;width:"+shown*(W+2*P)/W+"px;height:auto;margin:-"+shown*P/W+"px";
     if(!cv.parentNode)img.parentNode.insertBefore(cv,img);
     img.style.display="none";loaded=img.src;return true;
   }
@@ -12389,15 +12397,37 @@ window.addEventListener("load",function(){
     if(w<=0)return;a*=w;var x=p[0]-cx*W,y=p[1]-cy*H,c=Math.cos(a),s=Math.sin(a);
     p[0]=cx*W+x*c-y*s;p[1]=cy*H+x*s+y*c;
   }
+  var lean=0,vx=0,px=null,f=0,look=0,lookT=0;
+  addEventListener("pointermove",function(e){var r=cv.getBoundingClientRect();if(r.width)lookT=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/200))},{passive:true});
   function point(u,v,t,k){
-    var p=[u*W,v*H],arm=ss(.33,.45,v)*(1-ss(.68,.8,v)),leg=ss(.66,.8,v);
-    turn(p,.33,.4,Math.sin(t*3.1)*.32*k,arm*ss(.36,.2,u));
-    turn(p,.67,.4,-Math.sin(t*3.1+1.2)*.32*k,arm*ss(.64,.8,u));
-    turn(p,.43,.68,Math.sin(t*2.6)*.2*k,leg*(1-ss(.44,.56,u)));
-    turn(p,.57,.68,-Math.sin(t*2.6+2)*.2*k,leg*ss(.44,.56,u));
-    turn(p,.5,.36,Math.sin(t*1.7)*.13*k,1-ss(.26,.4,v));
-    turn(p,.5,.66,Math.sin(t*1.3)*.05*k,1-ss(.5,.7,v));
-    p[0]+=P;p[1]+=P+Math.sin(t*2.2)*4*k;return p;
+    var p=[u*W,v*H],arm=ss(.33,.45,v)*(1-ss(.68,.8,v)),leg=ss(.66,.8,v),
+      L=1-ss(.44,.56,u),R=1-L,aL=arm*ss(.38,.24,u),aR=arm*ss(.62,.76,u),s=Math.sin(t*(3+f*2));
+    /* cotovelos e joelhos primeiro, com atraso em relação ao ombro e à anca */
+    turn(p,.24,.53,(Math.sin(t*(3+f*2)-1.1)*.3+.12)*k,aL*ss(.47,.57,v));
+    turn(p,.76,.53,-(Math.sin(t*(3+f*2)+.1)*.3+.12)*k,aR*ss(.47,.57,v));
+    turn(p,.43,.83,Math.max(0,Math.sin(t*3.4-1))*.34*k,ss(.79,.87,v)*L);
+    turn(p,.57,.83,-Math.max(0,Math.sin(t*3.4+2))*.34*k,ss(.79,.87,v)*R);
+    /* ombros: batem como quem plana */
+    turn(p,.33,.4,(s*.3+f*.35)*k,aL);
+    turn(p,.67,.4,-(Math.sin(t*(3+f*2)+1.2)*.3+f*.35)*k,aR);
+    /* ancas: pernas alternadas e arrastadas pelo voo */
+    turn(p,.43,.68,Math.sin(t*3.4)*.2*k+lean*.7,leg*L);
+    turn(p,.57,.68,-Math.sin(t*3.4+1.6)*.2*k+lean*.7,leg*R);
+    /* cabeça olha, tronco respira e balança */
+    var head=1-ss(.26,.4,v);
+    turn(p,.5,.3,Math.sin(t*1.7)*.1+look*.12,head);
+    p[0]+=look*W*.018*head;
+    var chest=ss(.3,.42,v)*(1-ss(.52,.66,v));
+    p[0]+=(p[0]-W*.5)*Math.sin(t*2.1)*.035*chest;
+    turn(p,.5,.66,Math.sin(t*1.3)*.06,1-ss(.5,.7,v));
+    turn(p,.5,.5,lean,1);
+    p[0]+=P+Math.sin(t*1.1)*5;p[1]+=P+Math.sin(t*2.2)*(7+f*4);return p;
+  }
+  function jet(q,t){
+    for(var i=0;i<7;i++){
+      var a=(t*(1.4+f)+i/7)%1,x=q[0]-lean*a*60+Math.sin(i*9+t*6)*4,y=q[1]+a*(28+f*34),r=(1-a)*(7+f*6);
+      g.fillStyle="rgba(76,201,255,"+(1-a)*(.3+f*.5)+")";g.beginPath();g.arc(x,y,r,0,6.283);g.fill();
+    }
   }
   function tri(s,d){
     var x0=s[0][0],y0=s[0][1],x1=s[1][0]-x0,y1=s[1][1]-y0,x2=s[2][0]-x0,y2=s[2][1]-y0,det=x1*y2-x2*y1;
@@ -12413,9 +12443,13 @@ window.addEventListener("load",function(){
     if(now-last<33||document.hidden||wrap.classList.contains("kh-hidden")||!wrap.getClientRects().length)return;
     last=now;
     if(loaded!==img.src&&!setup())return;
-    var t=now/1000,k=wrap.classList.contains("kh-flying")?1.5:1,pts=[],r,c;
+    var t=now/1000,voa=wrap.classList.contains("kh-flying"),box=wrap.getBoundingClientRect(),dx=px===null?0:box.left-px,pts=[],r,c;px=box.left;
+    f+=((voa?1:0)-f)*.1;vx+=(dx-vx)*.2;look+=(lookT-look)*.1;
+    lean+=(Math.max(-.32,Math.min(.32,vx*.018))-lean)*.15;
+    var k=1+f*.5;
     for(r=0;r<=ROWS;r++){pts[r]=[];for(c=0;c<=COLS;c++)pts[r][c]=point(c/COLS,r/ROWS,t,k)}
     g.clearRect(0,0,cv.width,cv.height);
+    jet(point(.43,.98,t,k),t);jet(point(.57,.98,t,k),t);
     for(r=0;r<ROWS;r++)for(c=0;c<COLS;c++){
       var a=[c*W/COLS,r*H/ROWS],b=[(c+1)*W/COLS,r*H/ROWS],d=[(c+1)*W/COLS,(r+1)*H/ROWS],e=[c*W/COLS,(r+1)*H/ROWS];
       tri([a,b,e],[pts[r][c],pts[r][c+1],pts[r+1][c]]);
